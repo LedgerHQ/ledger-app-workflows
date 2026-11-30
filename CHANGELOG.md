@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.124.0] - 2026-11-30
+
+### Added
+
+- `reusable_app_release.yml`, `reusable_swap_tests.yml`, `reusable_memory_profiling.yml` and `reusable_ragger_coverage.yml`: new `use_cmake` input, forwarded to `reusable_build.yml`, so that applications built with CMake can be released and tested. `reusable_app_release.yml` and `reusable_swap_tests.yml` also get the `sdk_reference` input. In `reusable_swap_tests.yml`, both only apply to the application under test: Exchange and Ethereum are still built with make, on the builder image SDK.
+
+### Fixed
+
+- `_get_app_metadata.yml`: accept a `CMakeLists.txt` as the build file of C applications. The manifest check only verified that a `Makefile` exists in the build directory, which CMake applications don't have.
+
 ## [1.123.0] - 2026-11-27
 
 ### Changed
