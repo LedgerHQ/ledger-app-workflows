@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.124.1] - 2026-11-30
+
+### Fixed
+
+- `_get_test_metadata.yml`: accept a `CMakeLists.txt` as the build file of C applications, as `_get_app_metadata.yml` does. The Ragger and swap tests of CMake applications failed on the manifest check, which requires a `Makefile`.
+
 ## [1.124.0] - 2026-11-30
 
 ### Added
