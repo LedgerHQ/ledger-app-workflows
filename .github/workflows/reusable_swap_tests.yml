@@ -29,6 +29,20 @@ on:
         required: false
         default: ''
         type: string
+      sdk_reference:
+        description: |
+          A SDK reference to checkout before building the application (defaults to the builder image SDK).
+          Only applies if download_app_binaries_artifact is not provided. Exchange and Ethereum use the builder image SDK.
+        required: false
+        default: ''
+        type: string
+      use_cmake:
+        description: |
+          Build the C application with its CMake presets instead of make (defaults to false, see `reusable_build.yml`).
+          Only applies if download_app_binaries_artifact is not provided. Exchange and Ethereum are built with make.
+        required: false
+        default: false
+        type: boolean
       exchange_repository:
         description: |
           The GIT repository to build Exchange from, when exchange_binaries_artifact is not provided.
@@ -168,6 +182,8 @@ jobs:
       upload_app_binaries_artifact: ${{ needs.compute_artifact_names.outputs.app_binaries_artifact }}
       use_case: ${{ inputs.use_case }}
       builder: ledger-app-builder
+      sdk_reference: ${{ inputs.sdk_reference }}
+      use_cmake: ${{ inputs.use_cmake }}
       build_comparison: false
     secrets:
       token: ${{ secrets.token }}
