@@ -68,7 +68,17 @@ jobs:
           fi
 
           echo "Manifest detected."
-          ledger-manifest --check . "$APP_MANIFEST"
+          build_directory="$(ledger-manifest --output-build-directory "$APP_MANIFEST")"
+
+          # 'ledger-manifest --check' only accepts a Makefile
+          if [ "$(ledger-manifest --output-sdk "$APP_MANIFEST")" != "rust" ] \
+             && [ ! -f "${build_directory}/Makefile" ] \
+             && [ -f "${build_directory}/CMakeLists.txt" ];
+          then
+              echo "CMake application: found ${build_directory}/CMakeLists.txt in the build directory."
+          else
+              ledger-manifest --check . "$APP_MANIFEST"
+          fi
 
           if [ "${PYTEST_DIRECTORY}" != "None" ]; then
               # Use the provided input as-is
