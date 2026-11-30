@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.124.2] - 2026-11-30
+
+### Changed
+
+- `check_all.sh`: the Rust Clippy check always runs `cargo ledger clippy <device>`. The fallback to `cargo clippy --target <device>` for cargo-ledger versions without the `clippy` subcommand is removed, as ledger-app-builder 5.8.0 ships cargo-ledger 1.17.0.
+
 ## [1.124.1] - 2026-11-30
 
 ### Fixed

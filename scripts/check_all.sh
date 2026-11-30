@@ -198,15 +198,10 @@ scan_command() {
 
 # Lint a Rust app with the target and flags of `cargo ledger build`: the
 # custom target spec of the device, or its built-in Rust triple when the app
-# sets `builtin_target` (cargo-ledger 1.17.0 or later). Older cargo-ledger
-# versions have no `clippy` subcommand: lint on the custom target spec.
+# sets `builtin_target` (cargo-ledger 1.17.0 or later, ledger-app-builder 5.8.0).
 clippy_command() {
     local device="${1/nanosp/nanosplus}"
-    if cargo ledger clippy --help > /dev/null 2>&1; then
-        echo "(cd ${APP_DIR}/${BUILD_DIR} && cargo ledger clippy ${device} -- -- -Dwarnings)"
-    else
-        echo "(cd ${APP_DIR}/${BUILD_DIR} && cargo clippy --target ${device} -- -Dwarnings)"
-    fi
+    echo "(cd ${APP_DIR}/${BUILD_DIR} && cargo ledger clippy ${device} -- -- -Dwarnings)"
 }
 
 #===============================================================================
