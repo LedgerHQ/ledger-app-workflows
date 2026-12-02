@@ -8,6 +8,8 @@ dirName=$(dirname "${exeName}")
 
 # shellcheck source=/dev/null
 source "${dirName}/logger.sh"
+# shellcheck source=/dev/null
+source "${dirName}/utils.sh"
 
 VERBOSE=false
 IS_RUST=false
@@ -40,7 +42,7 @@ help() {
     echo "  -m <file>   : Manifest (file or directory)"
     echo "  -t <device> : Targeted device"
     echo "  -r          : Rust application"
-    echo "  -k          : Use the CMake build instead of make"
+    echo "  -k          : Force the CMake build (otherwise detected from the build directory CMakeLists.txt)"
     echo "  -v          : Verbose mode"
     echo "  -h          : Displays this help"
     echo
@@ -95,6 +97,10 @@ if [[ "${REQUESTED_CHECK}" != app_load_params ]]; then
     # Determine REPO_NAME
     REPO_NAME=$(basename "$(git -C "${APP_DIR}" remote get-url origin)")
     REPO_NAME=${REPO_NAME%%.*}
+fi
+
+if [[ "${IS_RUST}" == false && -n "${BUILD_DIR}" ]] && is_cmake_app "${APP_DIR}/${BUILD_DIR}"; then
+    USE_CMAKE=true
 fi
 
 # Init verbose options

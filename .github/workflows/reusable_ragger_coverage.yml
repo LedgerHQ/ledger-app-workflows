@@ -56,11 +56,6 @@ on:
         required: false
         default: ''
         type: string
-      use_cmake:
-        description: 'Build the C application with its CMake presets instead of make (defaults to false, see `reusable_build.yml`)'
-        required: false
-        default: false
-        type: boolean
       test_filter:
         description: 'Specify an expression which implements a substring match on the test names'
         required: false
@@ -101,7 +96,6 @@ jobs:
       run_for_devices: ${{ inputs.run_for_devices }}
       builder: ${{ inputs.builder }}
       sdk_reference: ${{ inputs.sdk_reference }}
-      use_cmake: ${{ inputs.use_cmake }}
     secrets:
       token: ${{ secrets.token }}
 

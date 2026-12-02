@@ -21,11 +21,6 @@ on:
         required: false
         default: ''
         type: string
-      use_cmake:
-        description: 'Build the C application with its CMake presets instead of make (defaults to false, see `reusable_build.yml`)'
-        required: false
-        default: false
-        type: boolean
 
 env:
   APP_REPOSITORY: ${{ inputs.app_repository }}
@@ -95,7 +90,6 @@ jobs:
       app_branch_name: ${{ inputs.app_ref_name }}
       builder: ${{ inputs.builder }}
       sdk_reference: ${{ inputs.sdk_reference }}
-      use_cmake: ${{ inputs.use_cmake }}
       upload_app_binaries_artifact: 'app_binaries'
 
   release:
