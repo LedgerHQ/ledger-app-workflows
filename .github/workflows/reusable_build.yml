@@ -96,17 +96,6 @@ on:
         required: false
         default: ''
         type: string
-      use_cmake:
-        description: |
-          Build C applications with their CMake presets instead of make (defaults to false).
-
-          Each device is built with the preset of the same name in the application `CMakePresets.json`
-          ('nanosp' uses the 'nanos2' preset). Flags (`flags` or the `use_case` ones) are passed as CMake
-          cache variables. The SDK must support CMake: use `sdk_reference` if the builder SDK does not.
-          The target branch of a build comparison falls back to make when it has no `CMakePresets.json`.
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -128,7 +117,6 @@ env:
   CARGO_LEDGER_BUILD_ARGS: ${{ inputs.cargo_ledger_build_args }}
   ENABLE_STACK_CONSUMPTION: ${{ inputs.enable_stack_consumption }}
   ARTIFACT_RETENTION_DAYS: ${{ inputs.artifact_retention_days }}
-  USE_CMAKE: ${{ inputs.use_cmake }}
 
 jobs:
   call_get_app_metadata:
@@ -166,6 +154,13 @@ jobs:
           token: ${{ secrets.token && secrets.token || github.token }}
           # The application code runs after this step: it must not find the token in the git configuration
           persist-credentials: false
+
+      - name: Clone ledger-app-workflows repository
+        uses: actions/checkout@v6
+        with:
+          repository: LedgerHQ/ledger-app-workflows
+          path: ./ledger-app-workflows
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
 
       - name: Set device-specific environment variables
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' }}
@@ -219,20 +214,16 @@ jobs:
           else
               echo "Using BOLOS_SDK: ${BOLOS_SDK}"
               BUILD_SYSTEM="make"
-              if [ "${USE_CMAKE}" = "true" ]; then
-                if [ ! -f CMakePresets.json ]; then
-                  echo "::error::'use_cmake' is set but CMakePresets.json is missing"
-                  exit 1
-                fi
+              if [ "${{ needs.call_get_app_metadata.outputs.is_cmake }}" = "true" ]; then
                 BUILD_SYSTEM="cmake"
               fi
               if [ "${BUILD_SYSTEM}" = "cmake" ]; then
+                # shellcheck source=/dev/null
+                source "${GITHUB_WORKSPACE}/ledger-app-workflows/scripts/utils.sh"
+                check_cmake_sdk "${BOLOS_SDK}"
                 PRESET="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
                 # Make-style flags (e.g. DEBUG=1) become CMake cache variables
-                CMAKE_ARGS=()
-                for flag in ${{ needs.call_get_app_metadata.outputs.flags }}; do
-                  CMAKE_ARGS+=("-D${flag}")
-                done
+                cmake_flags_to_args "${PRESET}" ${{ needs.call_get_app_metadata.outputs.flags }}
                 if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                   CMAKE_ARGS+=(-DDEBUG_OS_STACK_CONSUMPTION=ON)
                 fi
@@ -312,10 +303,20 @@ jobs:
           retention-days: ${{ inputs.artifact_retention_days }}
 
   # The following jobs are used in PRs, to compare builds between source and target branches.
+  call_get_target_app_metadata:
+    name: Retrieve target branch metadata
+    if: ${{ inputs.build_comparison && github.event_name == 'pull_request' && inputs.upload_app_binaries_artifact != '' }}
+    uses: ./.github/workflows/_get_app_metadata.yml
+    with:
+      app_repository: ${{ inputs.app_repository }}
+      app_branch_name: ${{ github.base_ref }}
+    secrets:
+      token: ${{ secrets.token }}
+
   build_target_branch:
     name: Build target branch sources for all selected devices
     if: ${{ inputs.build_comparison && github.event_name == 'pull_request' && inputs.upload_app_binaries_artifact != '' }}
-    needs: call_get_app_metadata
+    needs: [call_get_app_metadata, call_get_target_app_metadata]
     strategy:
       fail-fast: false
       matrix:
@@ -333,6 +334,13 @@ jobs:
           token: ${{ secrets.token && secrets.token || github.token }}
           # The application code runs after this step: it must not find the token in the git configuration
           persist-credentials: false
+
+      - name: Clone ledger-app-workflows repository
+        uses: actions/checkout@v6
+        with:
+          repository: LedgerHQ/ledger-app-workflows
+          path: ./ledger-app-workflows
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
 
       - name: Set device-specific environment variables
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' }}
@@ -386,20 +394,16 @@ jobs:
           else
               echo "Using BOLOS_SDK: ${BOLOS_SDK}"
               BUILD_SYSTEM="make"
-              if [ "${USE_CMAKE}" = "true" ]; then
-                if [ -f CMakePresets.json ]; then
-                  BUILD_SYSTEM="cmake"
-                else
-                  echo "::notice::No CMakePresets.json on the target branch, building it with make"
-                fi
+              if [ "${{ needs.call_get_target_app_metadata.outputs.is_cmake }}" = "true" ]; then
+                BUILD_SYSTEM="cmake"
               fi
               if [ "${BUILD_SYSTEM}" = "cmake" ]; then
+                # shellcheck source=/dev/null
+                source "${GITHUB_WORKSPACE}/ledger-app-workflows/scripts/utils.sh"
+                check_cmake_sdk "${BOLOS_SDK}"
                 PRESET="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
                 # Make-style flags (e.g. DEBUG=1) become CMake cache variables
-                CMAKE_ARGS=()
-                for flag in ${{ needs.call_get_app_metadata.outputs.flags }}; do
-                  CMAKE_ARGS+=("-D${flag}")
-                done
+                cmake_flags_to_args "${PRESET}" ${{ needs.call_get_app_metadata.outputs.flags }}
                 if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                   CMAKE_ARGS+=(-DDEBUG_OS_STACK_CONSUMPTION=ON)
                 fi

@@ -38,11 +38,6 @@ on:
         required: false
         default: ''
         type: string
-      use_cmake:
-        description: 'Use the CMake build of C applications instead of make (defaults to false)'
-        required: false
-        default: false
-        type: boolean
       sdk_reference:
         description: 'A SDK reference to checkout before running the check. Does not apply on Rust applications'
         required: false
@@ -125,7 +120,7 @@ jobs:
             eval "BOLOS_SDK=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK" && \
             ./ledger-app-workflows/scripts/check_all.sh -c manifest -t "${{ matrix.device }}" \
               -a ./app-repository -b "${RELATIVE_APP_DIRECTORY}" \
-              -m "../manifest_${{ matrix.device }}.json" ${{ inputs.use_cmake && '-k' || '' }}
+              -m "../manifest_${{ matrix.device }}.json"
 
       - name: Upload app manifest
         uses: actions/upload-artifact@v6

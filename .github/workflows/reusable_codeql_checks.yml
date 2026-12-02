@@ -40,16 +40,6 @@ on:
         required: false
         default: ""
         type: string
-      use_cmake:
-        description: |
-          Build the application with its CMake presets instead of make (defaults to false).
-
-          Each device is built with the preset of the same name in the application `CMakePresets.json`
-          ('nanosp' uses the 'nanos2' preset). Flags are passed as CMake cache variables.
-          The SDK must support CMake: use `sdk_reference` if the builder SDK does not.
-        required: false
-        default: false
-        type: boolean
     secrets:
       token:
         description: 'A token used to checkout private repositories'
@@ -68,7 +58,6 @@ env:
   BUILDER: ${{ inputs.builder }}
   FLAGS: ${{ inputs.flags }}
   SDK_REFERENCE: ${{ inputs.sdk_reference }}
-  USE_CMAKE: ${{ inputs.use_cmake }}
 
 jobs:
   call_get_app_metadata:
@@ -115,7 +104,7 @@ jobs:
 
   analyse:
     name: Analyse application
-    needs: build_device_matrix
+    needs: [call_get_app_metadata, build_device_matrix]
     strategy:
       fail-fast: false
       matrix:
@@ -133,6 +122,13 @@ jobs:
           ref: ${{ inputs.app_branch_name }}
           submodules: recursive
           token: ${{ secrets.token && secrets.token || github.token }}
+
+      - name: Clone ledger-app-workflows repository
+        uses: actions/checkout@v6
+        with:
+          repository: LedgerHQ/ledger-app-workflows
+          path: ./ledger-app-workflows
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
 
       - name: Compute the device name
         env:
@@ -160,20 +156,18 @@ jobs:
 
       # CodeQL will create the database during the compilation
       - name: Build
+        working-directory: ${{ needs.call_get_app_metadata.outputs.build_directory }}
         shell: bash
         run: |
-          if [ "${USE_CMAKE}" = "true" ]; then
-            if [ ! -f CMakePresets.json ]; then
-              echo "::error::'use_cmake' is set but CMakePresets.json is missing"
-              exit 1
-            fi
+          if [ "${{ needs.call_get_app_metadata.outputs.is_cmake }}" = "true" ]; then
+            # shellcheck source=/dev/null
+            source "${GITHUB_WORKSPACE}/ledger-app-workflows/scripts/utils.sh"
             export BOLOS_SDK=${{ matrix.sdk }}
+            check_cmake_sdk "${BOLOS_SDK}"
             PRESET="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
             # Make-style flags (e.g. DEBUG=1) become CMake cache variables
-            CMAKE_ARGS=()
-            for flag in ${FLAGS}; do
-              CMAKE_ARGS+=("-D${flag}")
-            done
+            read -ra FLAGS_ARRAY <<< "${FLAGS}"
+            cmake_flags_to_args "${PRESET}" "${FLAGS_ARRAY[@]}"
             cmake --preset "${PRESET}" "${CMAKE_ARGS[@]}"
             cmake --build --preset "${PRESET}" -j
           else

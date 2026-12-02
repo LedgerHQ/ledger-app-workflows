@@ -4,6 +4,8 @@ set -e
 
 # shellcheck source=scripts/logger.sh
 source "$(dirname "$0")/logger.sh"
+# shellcheck source=scripts/utils.sh
+source "$(dirname "$0")/utils.sh"
 
 main() (
     error=0
@@ -126,6 +128,9 @@ main() (
         entrypoint_filepath=${entrypoint_filepath%.c}.o
 
         build_dir=$(ledger-manifest -ob ledger_app.toml)
+        if is_cmake_app "${build_dir}"; then
+            USE_CMAKE=true
+        fi
 
         if [ -n "${build_dir}" ]; then
             for cur_manifest in $manifests_list; do

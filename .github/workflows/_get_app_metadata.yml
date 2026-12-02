@@ -41,6 +41,9 @@ on:
       is_rust:
         description: Returns "true" if the app is using Rust SDK, else returns "false"
         value: ${{ jobs.fetch_metadata.outputs.is_rust }}
+      is_cmake:
+        description: Returns "true" if the app is built with CMake, else returns "false"
+        value: ${{ jobs.fetch_metadata.outputs.is_cmake }}
       build_directory:
         description: |
           Returns the relative 'build_directory' path, i.e the repository directory where can be
@@ -79,6 +82,13 @@ jobs:
           ref: ${{ inputs.app_branch_name }}
           submodules: recursive
           token: ${{ secrets.token && secrets.token || github.token }}
+
+      - name: Clone ledger-app-workflows repository
+        uses: actions/checkout@v6
+        with:
+          repository: LedgerHQ/ledger-app-workflows
+          path: ./ledger-app-workflows
+          ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
 
       - name: Install dependencies
         run: |
@@ -130,6 +140,14 @@ jobs:
               echo "is_rust=false" >> "${GITHUB_OUTPUT}"
           fi
 
+          # shellcheck source=/dev/null
+          source ./ledger-app-workflows/scripts/utils.sh
+          if [ "$(ledger-manifest --output-sdk "$APP_MANIFEST")" != "rust" ] && is_cmake_app "${build_directory}"; then
+              echo "is_cmake=true" >> "${GITHUB_OUTPUT}"
+          else
+              echo "is_cmake=false" >> "${GITHUB_OUTPUT}"
+          fi
+
           # Compilation flags
           if [ -n "${FLAGS}" ]; then
               echo "flags=${FLAGS}" >> "${GITHUB_OUTPUT}"
@@ -147,6 +165,7 @@ jobs:
 
     outputs:
       is_rust: ${{ steps.fetch_metadata.outputs.is_rust }}
+      is_cmake: ${{ steps.fetch_metadata.outputs.is_cmake }}
       compatible_devices: ${{ steps.fetch_metadata.outputs.compatible_devices }}
       build_directory: ${{ steps.fetch_metadata.outputs.build_directory }}
       flags: ${{ steps.fetch_metadata.outputs.flags }}
