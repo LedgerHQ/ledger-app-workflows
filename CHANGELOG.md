@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.126.0] - 2026-12-04
+
+### Changed
+
+- `reusable_ragger_tests.yml`: with a split test suite, the per-group artifacts (group results, stack consumption parts, coverage and pytest log parts) are deleted once merged.
+- `reusable_ragger_tests.yml`: the stack consumption summaries of all devices are merged into one `<stack_consumption_section_id>` artifact, replacing the per-device `<stack_consumption_section_id>-<device>` ones.
+
 ## [1.125.0] - 2026-12-02
 
 ### Changed

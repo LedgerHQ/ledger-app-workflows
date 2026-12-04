@@ -711,6 +711,19 @@ jobs:
           done
           exit "${failed}"
 
+  delete_group_artifacts:
+    # Per-group artifacts are only inputs of the merge jobs: drop them once merged
+    name: Delete per-group artifacts
+    needs: [ragger_tests_summary, merge_pytest_logs, compute_test_matrix]
+    if: ${{ always() && inputs.test_splits > 1 }}
+    uses: ./.github/workflows/reusable_erase_artifact.yml
+    with:
+      artifact_name: |
+        ragger-result-${{ needs.compute_test_matrix.outputs.run_key }}-*
+        parts-${{ inputs.stack_consumption_section_id }}-*
+        coverage-*-[0-9]*
+        pytest-logs-*-[0-9]*
+
   merge_artifacts_if_needed:
     # Merge matrix output
     name: Merge snapshots artifacts
@@ -746,9 +759,25 @@ jobs:
     secrets:
       token: ${{ secrets.token }}
 
+  merge_stack_summaries:
+    # One artifact holding the stack summaries of every device
+    name: Merge stack consumption summaries
+    needs: [ragger_tests, ragger_tests_summary]
+    if: ${{ always() && inputs.post_stack_consumption }}
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Merge stack consumption summaries of each device
+        uses: actions/upload-artifact/merge@v6
+        continue-on-error: true  # Nothing to merge when no summary was produced
+        with:
+          name: ${{ inputs.stack_consumption_section_id }}
+          pattern: ${{ inputs.stack_consumption_section_id }}-*
+          delete-merged: true
+          retention-days: ${{ inputs.artifact_retention_days }}
+
   post_stack_consumption:
     name: Post stack consumption summary on PR
-    needs: [ragger_tests, call_get_app_metadata, ragger_tests_summary]
+    needs: [ragger_tests, call_get_app_metadata, ragger_tests_summary, merge_stack_summaries]
     if: ${{ always() && inputs.post_stack_consumption && github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
 
@@ -756,7 +785,7 @@ jobs:
       - name: Download all stack summary artifacts
         uses: actions/download-artifact@v7
         with:
-          pattern: ${{ inputs.stack_consumption_section_id }}-*
+          pattern: ${{ inputs.stack_consumption_section_id }}
           path: summaries
           merge-multiple: true
 
