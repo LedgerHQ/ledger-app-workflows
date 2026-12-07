@@ -32,7 +32,7 @@ In order to build an App, this workflow can use the following input parameters:
 | build_comparison             | ❌       | `false`                   | Whether to build the target branch and report ELF size diffs on PRs                                         |
 | enable_stack_consumption     | ❌       | `false`                   | Enable stack consumption tracking (`DEBUG_OS_STACK_CONSUMPTION=1` for C, `--features stack_usage` for Rust) |
 | artifact_retention_days      | ❌       |                           | Retention (days) for the uploaded build artifacts. Empty uses the repo/org default                          |
-| use_cmake                    | ❌       | `false`                   | Build C apps with their CMake presets (one per device, `nanos2` for `nanosp`) instead of make              |
+| use_cmake                    | ❌       | `false`                   | Build C apps with their CMake presets (one per device, `nanos2` for `nanosp`) instead of make               |
 
 In addition, the following secret can be used:
 
@@ -175,8 +175,8 @@ In order to check an App, this workflow can use the following input parameters:
 
 In addition, the following secret can be used:
 
-| Parameter | Required | Default value  | Comment                                                                                                    |
-| --------- | -------- | -------------- | ----------------------------------------------------------------------------------------------------------- |
+| Parameter | Required | Default value  | Comment                                                                                                                               |
+| --------- | -------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | git_token | ❌       | `github.token` | A token used as authentication for GIT operations, forwarded to every dispatched check; needed for private repositories or submodules |
 
 On pull requests, if the repository owns a `CHANGELOG` file, this workflow checks whether it has been
@@ -257,15 +257,15 @@ In order to check an App, this workflow can use the following input parameters:
 
 In order to build an App, this workflow can use the following input parameters:
 
-| Parameter       | Required | Default value             | Comment                                        |
-| --------------- | -------- | ------------------------- | ---------------------------------------------- |
-| app_repository  | ❌       | `github.repository`       | The GIT repository to build                    |
-| app_branch_name | ❌       | `github.ref`              | The GIT branch to build                        |
-| run_for_devices | ❌       | *ALL*                     | The list of device(s) on which the CI will run |
-| builder         | ❌       | `ledger-app-builder-lite` | The docker image to build the application in   |
-| flags           | ❌       |                           | Additional compilation flags                   |
+| Parameter       | Required | Default value             | Comment                                             |
+| --------------- | -------- | ------------------------- | --------------------------------------------------- |
+| app_repository  | ❌       | `github.repository`       | The GIT repository to build                         |
+| app_branch_name | ❌       | `github.ref`              | The GIT branch to build                             |
+| run_for_devices | ❌       | *ALL*                     | The list of device(s) on which the CI will run      |
+| builder         | ❌       | `ledger-app-builder-lite` | The docker image to build the application in        |
+| flags           | ❌       |                           | Additional compilation flags                        |
 | sdk_reference   | ❌       |                           | A SDK reference to checkout before building the app |
-| use_cmake       | ❌       | `false`                   | Build with the app CMake presets (one per device, `nanos2` for `nanosp`) instead of make |
+| use_cmake       | ❌       | `false`                   | Build with the app CMake presets instead of make    |
 
 In addition, the following secrets can be used:
 
@@ -297,6 +297,7 @@ In order to test an App, this workflow can use the following input parameters:
 | additional_packages    | ❌       |                           | Additional packages to install                                                                                                    |
 | coverage_exclude_paths | ❌       |                           | Space-separated glob patterns to exclude from the coverage result (`/usr/*`, `/opt/*` and the test directory are always excluded) |
 | enable_codecov         | ❌       | `true`                    | Whether to upload coverage to Codecov; `false` for repos that can't use it, e.g. internal (also skipped without `codecov_token`)  |
+| enable_coverage        | ❌       | `true`                    | Whether to generate and report the coverage (artifact, Codecov, job summary, PR comment); `false` to only run the tests           |
 | use_cmake_ut_framework | ❌       | `false`                   | Use the CMake UT framework: tests run and coverage generated in a `build/` subdirectory (else directly in the test directory)     |
 | repo_is_tool           | ❌       | `false`                   | Set to `true` for tool/SDK repos (no `ledger_app.toml`): uses `test_directory` directly instead of reading from the manifest      |
 | use_cmake_presets      | ❌       | `false`                   | Build and run the tests from the app root with its `unit-tests` CMake preset; takes precedence over `use_cmake_ut_framework`      |
@@ -446,9 +447,9 @@ Lets Claude respond to `@claude` mentions in issue/PR comments and PR reviews. N
 
 In addition, the following secret can be used:
 
-| Parameter               | Required | Default value | Comment                                       |
-| ------------------------ | -------- | -------------- | ---------------------------------------------- |
-| claude_code_oauth_token | ✅       |                | OAuth token for the Claude Code GitHub app     |
+| Parameter               | Required | Default value | Comment                                    |
+| ----------------------- | -------- | ------------- | ------------------------------------------ |
+| claude_code_oauth_token | ✅       |               | OAuth token for the Claude Code GitHub app |
 
 The caller workflow decides the trigger:
 
@@ -477,9 +478,9 @@ comments. No parameters for this workflow.
 
 In addition, the following secret can be used:
 
-| Parameter               | Required | Default value | Comment                                       |
-| ------------------------ | -------- | -------------- | ---------------------------------------------- |
-| claude_code_oauth_token | ✅       |                | OAuth token for the Claude Code GitHub app     |
+| Parameter               | Required | Default value | Comment                                    |
+| ----------------------- | -------- | ------------- | ------------------------------------------ |
+| claude_code_oauth_token | ✅       |               | OAuth token for the Claude Code GitHub app |
 
 ```yml
 on:
@@ -500,16 +501,16 @@ memory safety, crypto misuse) on demand and posts the report as a PR comment. Ta
 repositories that embed the `ledger-app-ai-instructions` submodule, but degrades gracefully
 otherwise. Triggered by applying a PR label.
 
-| Parameter                  | Required | Default value                                            | Comment                                                     |
-| --------------------------- | -------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
-| security_review_skill_path | ❌       | `ledger-app-ai-instructions/skills/SECURITY.REVIEW.md`    | Path to the security-review skill definition                |
-| trigger_label              | ❌       | `run-security-review`                                       | PR label that triggers the review on demand                  |
+| Parameter                  | Required | Default value                                          | Comment                                      |
+| -------------------------- | -------- | ------------------------------------------------------ | -------------------------------------------- |
+| security_review_skill_path | ❌       | `ledger-app-ai-instructions/skills/SECURITY.REVIEW.md` | Path to the security-review skill definition |
+| trigger_label              | ❌       | `run-security-review`                                  | PR label that triggers the review on demand  |
 
 In addition, the following secret can be used:
 
-| Parameter               | Required | Default value | Comment                                       |
-| ------------------------ | -------- | -------------- | ---------------------------------------------- |
-| claude_code_oauth_token | ✅       |                | OAuth token for the Claude Code GitHub app     |
+| Parameter               | Required | Default value | Comment                                    |
+| ----------------------- | -------- | ------------- | ------------------------------------------ |
+| claude_code_oauth_token | ✅       |               | OAuth token for the Claude Code GitHub app |
 
 The trigger label (`run-security-review` by default) must already exist on the repository —
 GitHub requires a label to exist before it can be applied from the PR sidebar:
