@@ -45,6 +45,11 @@ on:
         required: false
         default: true
         type: boolean
+      enable_coverage:
+        description: "Whether to generate the coverage and report it: artifact, Codecov upload, job summary and PR comment (default: true)"
+        required: false
+        default: true
+        type: boolean
       use_cmake_ut_framework:
         description: "Whether to use the CMake unit testing framework (default: false). If false the legacy UT framework is used."
         required: false
@@ -230,6 +235,7 @@ jobs:
 
       - name: Generate code coverage
         id: coverage
+        if: ${{ inputs.enable_coverage }}
         working-directory: ${{ env.WORK_DIR }}
         run: |
           if [ "${USE_CMAKE_PRESETS}" = "true" ]; then
@@ -245,6 +251,7 @@ jobs:
           fi
 
       - name: Upload coverage artifact
+        if: ${{ inputs.enable_coverage }}
         uses: actions/upload-artifact@v6
         with:
           name: code-coverage
@@ -252,10 +259,10 @@ jobs:
             ${{ env.WORK_DIR }}/**/coverage
             ${{ env.WORK_DIR }}/**/coverage.xml
 
-      # Skipped when disabled via `enable_codecov` (e.g. internal repositories
+      # Skipped when disabled via `enable_coverage` or `enable_codecov` (e.g. internal repositories
       # that cannot use Codecov) or when no `codecov_token` is provided.
       - name: Upload to codecov.io
-        if: ${{ inputs.enable_codecov && env.CODECOV_TOKEN != '' }}
+        if: ${{ inputs.enable_coverage && inputs.enable_codecov && env.CODECOV_TOKEN != '' }}
         uses: codecov/codecov-action@v6
         with:
           token: ${{ secrets.codecov_token }}
@@ -309,7 +316,7 @@ jobs:
   coverage_comment:
     name: Coverage report
     needs: unit_test
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: ${{ !cancelled() && inputs.enable_coverage && github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
     permissions:
       actions: read          # download the coverage artifact from this run
