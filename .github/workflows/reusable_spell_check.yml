@@ -57,13 +57,13 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
 
       - name: Check misspellings
-        uses: codespell-project/actions-codespell@v2
+        uses: codespell-project/actions-codespell@8f01853be192eb0f849a5c7d721450e7a467c579 # v2.2
         with:
           builtin: clear,rare
           check_filenames: ${{ inputs.check_filenames }}

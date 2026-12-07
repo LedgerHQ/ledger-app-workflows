@@ -116,7 +116,7 @@ jobs:
 
     steps:
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
@@ -124,7 +124,7 @@ jobs:
           token: ${{ secrets.token && secrets.token || github.token }}
 
       - name: Clone ledger-app-workflows repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -149,7 +149,7 @@ jobs:
           git -C "${BOLOS_SDK}" fetch -apt && git -C "${BOLOS_SDK}" checkout ${SDK_REFERENCE}
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@v4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           queries: security-and-quality
@@ -175,7 +175,7 @@ jobs:
           fi
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           # Uploading the results to the 'Code scanning' tab requires GitHub Advanced Security,
           # which is only available on public repositories (or with a GHAS license).
@@ -187,7 +187,7 @@ jobs:
       # exposed as a build artifact instead.
       - name: Upload the SARIF results as an artifact
         if: ${{ github.event.repository.visibility != 'public' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: codeql-sarif-${{ matrix.language }}-${{ env.DEVICE }}
           path: ${{ runner.temp }}/codeql-results
