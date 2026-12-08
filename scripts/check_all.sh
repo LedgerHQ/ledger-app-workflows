@@ -185,12 +185,12 @@ cmake_preset_arg() {
     [[ "${USE_CMAKE}" == true ]] && echo "--cmake_preset ${1/nanosp/nanos2}"
 }
 
-# Same options as the SDK `make scan-build` rule
+# SDK scan-build rule, so the app's SCAN_BUILD is honored
 scan_command() {
     local preset="${1/nanosp/nanos2}"
     if [[ "${USE_CMAKE}" == true ]]; then
         local scan_dir="build/scan/${preset}"
-        echo "(cd ${APP_DIR}/${BUILD_DIR} && scan-build --use-cc=clang -analyze-headers -enable-checker security -enable-checker unix -enable-checker valist --status-bugs -o ${scan_dir}/output-scan sh -c 'cmake --preset ${preset} -B ${scan_dir} -DENABLE_SDK_WERROR=ON -DLEDGER_CLANG_CC=\"\${CC}\" && cmake --build ${scan_dir} -j')"
+        echo "(cd ${APP_DIR}/${BUILD_DIR} && cmake --preset ${preset} -B ${scan_dir} -DENABLE_SDK_WERROR=ON && cmake --build ${scan_dir} --target scan-build)"
     else
         echo "make ${make_option[*]} ENABLE_SDK_WERROR=1 scan-build"
     fi
