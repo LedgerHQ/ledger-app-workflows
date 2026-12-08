@@ -25,7 +25,7 @@ repos:
         name: pinact
         language: golang
         additional_dependencies:
-          - github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@v5.0.2
+          - github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@916099054848d14535ac3c20366361b6e98aa268  # v5.0.2
         entry: pinact run --check --no-api --fix=false  # offline, check only
         files: ^\.github/workflows/.*\.ya?ml$
 
