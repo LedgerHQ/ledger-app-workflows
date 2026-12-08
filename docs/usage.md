@@ -300,7 +300,6 @@ In order to test an App, this workflow can use the following input parameters:
 | enable_coverage        | ❌       | `true`                    | Whether to generate and report the coverage (artifact, Codecov, job summary, PR comment); `false` to only run the tests           |
 | use_cmake_ut_framework | ❌       | `false`                   | Use the CMake UT framework: tests run and coverage generated in a `build/` subdirectory (else directly in the test directory)     |
 | repo_is_tool           | ❌       | `false`                   | Set to `true` for tool/SDK repos (no `ledger_app.toml`): uses `test_directory` directly instead of reading from the manifest      |
-| use_cmake_presets      | ❌       | `false`                   | Build and run the tests from the app root with its `unit-tests` CMake preset; takes precedence over `use_cmake_ut_framework`      |
 | sdk_reference          | ❌       |                           | A SDK reference to checkout in `BOLOS_SDK` before building the tests                                                              |
 
 In addition, the following secrets can be used:

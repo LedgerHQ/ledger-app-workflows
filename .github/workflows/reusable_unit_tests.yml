@@ -60,14 +60,6 @@ on:
         required: false
         default: false
         type: boolean
-      use_cmake_presets:
-        description: |
-          Build and run the unit tests from the application root with its `unit-tests` CMake preset
-          (defaults to false). Takes precedence over `use_cmake_ut_framework`.
-          The SDK must support CMake: use `sdk_reference` if the builder SDK does not.
-        required: false
-        default: false
-        type: boolean
       sdk_reference:
         description: |
           A SDK reference to checkout in BOLOS_SDK before building the unit tests.
@@ -91,7 +83,6 @@ env:
   CODECOV_TOKEN: ${{ secrets.codecov_token }}
   USE_CMAKE_UT_FRAMEWORK: ${{ inputs.use_cmake_ut_framework }}
   REPO_IS_TOOL: ${{ inputs.repo_is_tool }}
-  USE_CMAKE_PRESETS: ${{ inputs.use_cmake_presets }}
   SDK_REFERENCE: ${{ inputs.sdk_reference }}
 
 jobs:
@@ -118,10 +109,27 @@ jobs:
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
 
+      # Apps calling ledger_app() and the CMake SDK use the `unit-tests` preset
+      - name: Detect CMake presets
+        shell: bash
+        run: |
+          # Default: legacy build
+          USE_CMAKE_PRESETS=false
+          if [ "${REPO_IS_TOOL}" = "true" ]; then
+            # CMake SDK
+            [ -f cmake/LedgerApp.cmake ] && USE_CMAKE_PRESETS=true
+          else
+            # App whose CMakeLists.txt calls ledger_app()
+            source ./ledger-app-workflows/scripts/utils.sh
+            is_cmake_app "$(ledger-manifest -ob ledger_app.toml)" && USE_CMAKE_PRESETS=true
+          fi
+          # Read by the next steps
+          echo "USE_CMAKE_PRESETS=${USE_CMAKE_PRESETS}" >> "${GITHUB_ENV}"
+
       # Cache Unity and CMock sources fetched by FetchContent at configure time.
       # Keyed on LedgerUT.cmake so a change in pinned tags busts the cache.
       - name: Cache Unity/CMock (FetchContent)
-        if: ${{ inputs.use_cmake_ut_framework || inputs.use_cmake_presets }}
+        if: ${{ inputs.use_cmake_ut_framework || env.USE_CMAKE_PRESETS == 'true' }}
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /tmp/cmake-fetch-deps
