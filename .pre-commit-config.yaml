@@ -19,6 +19,16 @@ repos:
         types_or: [yaml]
         args: [-shellcheck='' -pyflakes='']
 
+  - repo: local  # no upstream hook for pinact
+    hooks:
+      - id: pinact
+        name: pinact
+        language: golang
+        additional_dependencies:
+          - github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@v5.0.2
+        entry: pinact run --check --no-api --fix=false  # offline, check only
+        files: ^\.github/workflows/.*\.ya?ml$
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
     # Ruff version.
     rev: 9026c9127e153371d7a78dfcb0c45ae2046a3d10  # frozen: v0.17.6

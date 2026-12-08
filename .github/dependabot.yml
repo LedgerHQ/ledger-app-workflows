@@ -1,21 +1,39 @@
 version: 2
 updates:
-  # Workflows in .github/workflows/
   - package-ecosystem: "github-actions"
-    directory: "/.github/workflows/"
+    directory: "/"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "07:00"
-    open-pull-requests-limit: 5
+    cooldown:  # skip too-fresh releases
+      default-days: 7
     groups:
-      github-actions-workflows:
+      github-actions-minor:
         patterns:
-          - "actions/*"
+          - "*"
         update-types:
           - "minor"
           - "patch"
+      github-actions-major:  # reviewed separately
+        patterns:
+          - "*"
+        update-types:
+          - "major"
     labels:
       - "dependencies"
       - "github-actions"
-      - "auto-merge"
+
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    groups:
+      pre-commit-hooks:
+        patterns:
+          - "*"
+    labels:
+      - "dependencies"
+      - "pre-commit"
