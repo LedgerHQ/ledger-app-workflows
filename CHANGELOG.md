@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.127.1] - 2026-12-08
+
+### Removed
+
+- E2E workflow test: sideloaded applications not used by the app-exchange CI (stellar, xrp, bitcoin_legacy, solana, tron, cardano, sui, hedera, boilerplate, celo) are no longer built.
+
 ## [1.127.0] - 2026-12-08
 
 ### Removed
