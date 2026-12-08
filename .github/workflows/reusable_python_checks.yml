@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout ledger-app-workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -72,13 +72,13 @@ jobs:
         run: ./ledger-app-workflows/scripts/apt_install.sh ${ADDITIONAL_PACKAGES}
 
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ inputs.python_version }}
           cache: 'pip'
@@ -117,7 +117,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout ledger-app-workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -132,13 +132,13 @@ jobs:
         run: cp ./ledger-app-workflows/config/pip-constraints.txt "${RUNNER_TEMP}/pip-constraints.txt"
 
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ inputs.python_version }}
           cache: 'pip'

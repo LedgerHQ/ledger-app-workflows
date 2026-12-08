@@ -2,3 +2,8 @@ version: 1
 self-hosted-runner:
   labels:
     - public-ledgerhq-shared-small
+    - ubuntu-26.04
+paths:
+  .github/workflows/**/*.yml:
+    ignore:
+      - 'unknown permission scope "code-quality"'

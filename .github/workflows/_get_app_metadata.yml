@@ -76,7 +76,7 @@ jobs:
 
     steps:
       - name: Clone app repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
@@ -84,7 +84,7 @@ jobs:
           token: ${{ secrets.token && secrets.token || github.token }}
 
       - name: Clone ledger-app-workflows repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows

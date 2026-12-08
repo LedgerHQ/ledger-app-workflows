@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Delete artifact(s)
-        uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118  # v6
+        uses: geekyeggo/delete-artifact@176a747ab7e287e3ff4787bf8a148716375ca118  # v6.0.0
         with:
           name: ${{ inputs.artifact_name }}
           useGlob: ${{ inputs.use_glob }}

@@ -49,14 +49,14 @@ jobs:
 
     steps:
       - name: Clone ledger-app-workflows repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
 
       - name: Clone app repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
           path: app-repository
@@ -64,7 +64,7 @@ jobs:
           token: ${{ secrets.token && secrets.token || github.token }}
 
       - name: Clone SDK
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-secure-sdk
           path: sdk
@@ -79,7 +79,7 @@ jobs:
 
       - name: Upload scan result
         if: ${{ failure() && inputs.is_rust == 'false'}}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scan-build
           path: scan-build

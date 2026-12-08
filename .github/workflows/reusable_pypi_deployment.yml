@@ -90,7 +90,7 @@ jobs:
           exit 1
 
       - name: Checkout ledger-app-workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -101,7 +101,7 @@ jobs:
 
       - name: Download Docker image artifact
         if: ${{ inputs.docker_image_artifact != '' }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.docker_image_artifact }}
           path: /tmp
@@ -122,7 +122,7 @@ jobs:
           echo "DOCKER_CONTAINER=pypi-deploy" >> $GITHUB_ENV
 
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -232,7 +232,7 @@ jobs:
 
       - name: Publish a release on the repo
         if: ${{ success() && inputs.publish && inputs.release && !inputs.dry_run }}
-        uses: softprops/action-gh-release@aec2ec56f94eb8180ceec724245f64ef008b89f5  # v2.4.0
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
         with:
           tag_name: "v${{ env.TAG_VERSION }}"
           token: "${{ secrets.GITHUB_TOKEN }}"

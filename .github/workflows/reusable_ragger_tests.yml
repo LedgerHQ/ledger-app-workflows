@@ -260,7 +260,7 @@ jobs:
           exit 1
 
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
@@ -283,7 +283,7 @@ jobs:
           fi
 
       - name: Download app binaries
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.download_app_binaries_artifact }}
           path: ${{ steps.set_binary_path.outputs.binary_path }}
@@ -293,7 +293,7 @@ jobs:
 
       - name: Download additional app binaries if required
         if: ${{ inputs.additional_app_binaries_artifact != '' }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.additional_app_binaries_artifact }}
           path: ${{ inputs.additional_app_binaries_artifact_dir }}
@@ -304,7 +304,7 @@ jobs:
 
       - name: Download additional lib binaries if required
         if: ${{ inputs.lib_binaries_artifact != '' }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.lib_binaries_artifact }}
           path: ${{ inputs.lib_binaries_artifact_dir }}
@@ -314,7 +314,7 @@ jobs:
         run: ls -1 ${LIB_BINARIES_ARTIFACT_DIR}
 
       - name: Checkout ledger-app-workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -337,7 +337,7 @@ jobs:
 
       - name: Set up Python
         if: ${{ inputs.container_image == '' }}
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 
@@ -459,7 +459,7 @@ jobs:
       # A split suite uploads per-group parts, merged by the ragger_tests_summary job
       - name: Upload stack consumption summary
         if: ${{ always() && hashFiles(format('stack_summary_{0}.txt', matrix.device)) != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.test_splits > 1 && 'parts-' || '' }}${{ inputs.stack_consumption_section_id }}-${{ matrix.device }}${{ env.GROUP_SUFFIX }}
           path: stack_summary_${{ matrix.device }}.txt
@@ -467,7 +467,7 @@ jobs:
 
       - name: Upload pytest logs
         if: ${{ inputs.capture_file != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pytest-logs-${{ matrix.device }}${{ env.GROUP_SUFFIX }}
           path: pytest_output.log
@@ -475,7 +475,7 @@ jobs:
 
       - name: Upload coverage report
         if: ${{ inputs.coverage && hashFiles(format('coverage-{0}.info', matrix.device)) != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.device }}${{ env.GROUP_SUFFIX }}
           path: |
@@ -486,7 +486,7 @@ jobs:
       # Codecov merges the uploads of a same commit, so each test group uploads its own part
       - name: Upload coverage to codecov.io
         if: ${{ inputs.coverage && env.CODECOV_TOKEN != '' && hashFiles(format('coverage-{0}.info', matrix.device)) != '' }}
-        uses: codecov/codecov-action@v6
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.codecov_token }}
           files: coverage-${{ matrix.device }}.info
@@ -534,7 +534,7 @@ jobs:
 
       - name: Upload snapshots if needed
         if: ${{ steps.upload-flag.outputs.artifact_uploaded == 'true' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           # Make the artifact name unique to allow running this job in parallel
           # Append a ~ at the end to prevent one job's pattern from prefixing another one
@@ -549,7 +549,7 @@ jobs:
 
       - name: Upload test group result
         if: ${{ always() && inputs.test_splits > 1 }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ragger-result-${{ needs.compute_test_matrix.outputs.run_key }}-${{ matrix.device }}-${{ matrix.group }}
           path: group_result.txt
@@ -579,7 +579,7 @@ jobs:
     steps:
       # One directory per artifact: every artifact holds a file with the same name
       - name: Download pytest logs
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pytest-logs-*
           path: logs
@@ -589,7 +589,7 @@ jobs:
           find logs -name "pytest_output.log" | sort | xargs -r cat > "${CAPTURE_FILE}.log"
 
       - name: Upload combined logs
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "${{ inputs.capture_file }}"
           path: "${{ inputs.capture_file }}.log"
@@ -607,7 +607,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout ledger-app-workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -615,7 +615,7 @@ jobs:
 
       - name: Download stack consumption summaries of each test group
         if: ${{ inputs.post_stack_consumption }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: parts-${{ inputs.stack_consumption_section_id }}-${{ matrix.device }}-*
           path: stack_parts
@@ -638,7 +638,7 @@ jobs:
 
       - name: Upload merged stack consumption summary
         if: ${{ inputs.post_stack_consumption && hashFiles(format('stack_summary_{0}.txt', matrix.device)) != '' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ inputs.stack_consumption_section_id }}-${{ matrix.device }}
           path: stack_summary_${{ matrix.device }}.txt
@@ -651,7 +651,7 @@ jobs:
 
       - name: Download coverage reports of each test group
         if: ${{ inputs.coverage }}
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: coverage-${{ matrix.device }}-*
           path: coverage_parts
@@ -675,7 +675,7 @@ jobs:
 
       - name: Upload merged coverage report
         if: ${{ steps.merge_coverage.outputs.merged == 'true' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-${{ matrix.device }}
           path: coverage-${{ matrix.device }}.info
@@ -683,7 +683,7 @@ jobs:
           retention-days: ${{ inputs.artifact_retention_days }}
 
       - name: Download test group results
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ragger-result-${{ needs.compute_test_matrix.outputs.run_key }}-${{ matrix.device }}-*
           path: results
@@ -731,7 +731,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Merge snapshots artifacts
-        uses: actions/upload-artifact/merge@v6
+        uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ needs.ragger_tests.outputs.snapshot_artifact_uploaded == 'true' }}
         with:
           # Merge all basename-$device.zip into a single basename.zip
@@ -767,7 +767,7 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - name: Merge stack consumption summaries of each device
-        uses: actions/upload-artifact/merge@v6
+        uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         continue-on-error: true  # Nothing to merge when no summary was produced
         with:
           name: ${{ inputs.stack_consumption_section_id }}
@@ -783,20 +783,20 @@ jobs:
 
     steps:
       - name: Download all stack summary artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: ${{ inputs.stack_consumption_section_id }}
           path: summaries
           merge-multiple: true
 
       - name: Download app binaries for stack reference
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.additional_app_binaries_artifact != '' && inputs.additional_app_binaries_artifact || inputs.download_app_binaries_artifact }}
           path: app_binaries/
 
       - name: Checkout ledger-app-workflows
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
@@ -861,7 +861,7 @@ jobs:
 
       - name: Post or update PR comment
         if: ${{ steps.build_comment.outputs.has_report == 'true' }}
-        uses: actions/github-script@v8
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         continue-on-error: true
         with:
           script: |

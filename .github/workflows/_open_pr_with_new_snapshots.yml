@@ -57,7 +57,7 @@ jobs:
           exit 1
 
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
@@ -75,7 +75,7 @@ jobs:
         run: rm -rf "${SNAPSHOTS_DIRECTORY}"
 
       - name: Download new snapshots
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ${{ inputs.snapshots_artifact_name }}
           path: ${{ inputs.snapshots_directory }}

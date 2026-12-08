@@ -134,7 +134,7 @@ jobs:
       # batch run continues from the corpus the last campaign published.
       - name: Build Fuzzers (${{ matrix.mode_cflite }}/${{ matrix.sanitizer }})
         id: build
-        uses: google/clusterfuzzlite/actions/build_fuzzers@v1
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           language: c
@@ -142,7 +142,7 @@ jobs:
 
       - name: Run Fuzzers (${{ matrix.mode_cflite }}/${{ matrix.sanitizer }})
         id: run
-        uses: google/clusterfuzzlite/actions/run_fuzzers@v1
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           language: c
@@ -196,14 +196,14 @@ jobs:
           df -h /
 
       - name: Build Fuzzers (prune/address)
-        uses: google/clusterfuzzlite/actions/build_fuzzers@v1
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           language: c
           sanitizer: address
 
       - name: Run Fuzzers (prune/address)
-        uses: google/clusterfuzzlite/actions/run_fuzzers@v1
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           language: c
@@ -233,7 +233,7 @@ jobs:
 
     steps:
       - name: Clone
-        uses: actions/checkout@v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
 
@@ -266,7 +266,7 @@ jobs:
           df -h /
 
       - name: Build Fuzzers (coverage)
-        uses: google/clusterfuzzlite/actions/build_fuzzers@v1
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           language: c
@@ -275,7 +275,7 @@ jobs:
           keep-unaffected-fuzz-targets: true
 
       - name: Run Fuzzers (coverage)
-        uses: google/clusterfuzzlite/actions/run_fuzzers@v1
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           language: c
@@ -341,7 +341,7 @@ jobs:
       # when no `codecov_token` is provided.
       - name: Upload to codecov.io
         if: ${{ steps.lcov.outputs.generated == 'true' && inputs.enable_codecov && env.CODECOV_TOKEN != '' }}
-        uses: codecov/codecov-action@v6
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.codecov_token }}
           files: ${{ runner.temp }}/coverage.lcov
