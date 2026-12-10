@@ -1,0 +1,8 @@
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "LedgerHQ/*": ref-pin  # Internal actions follow their tags
+        "*": hash-pin
+  unpinned-images:
+    disable: true  # app-builder images are used at :latest on purpose
