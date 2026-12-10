@@ -6,3 +6,5 @@ rules:
         "*": hash-pin
   unpinned-images:
     disable: true  # app-builder images are used at :latest on purpose
+  self-repository:
+    disable: true  # $/ is not supported on GHES, where this repo is mirrored

@@ -6,13 +6,13 @@ on:
     branches:
       - master
 
-permissions:
-  contents: write
-  actions: write
+permissions: {}  # Granted per job
 
 jobs:
   create_changelog_tag:
     name: Add latest tag listed in CHANGELOG.md
+    permissions:
+      contents: write  # Needed to push the tag
     uses: ./.github/workflows/reusable_add_tag.yml
     secrets:
       token: ${{ secrets.GITHUB_TOKEN }}
@@ -22,6 +22,8 @@ jobs:
 
   update_v1_tag:
     name: Update v1 tag
+    permissions:
+      contents: write  # Needed to push the tag
     uses: ./.github/workflows/reusable_add_tag.yml
     needs: create_changelog_tag
     secrets:

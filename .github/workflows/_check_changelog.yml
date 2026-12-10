@@ -36,6 +36,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Clone app repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,6 +47,7 @@ jobs:
           # Full history is required to compute the diff between the PR base and head
           fetch-depth: 0
           token: ${{ secrets.token && secrets.token || github.token }}
+          persist-credentials: false
 
       # The script never fails: it computes a verdict (ok / soft / hard / skip), prints a
       # human-readable status, fills the job summary and emits warning/error annotations.

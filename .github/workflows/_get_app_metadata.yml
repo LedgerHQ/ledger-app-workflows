@@ -82,6 +82,7 @@ jobs:
           ref: ${{ inputs.app_branch_name }}
           submodules: recursive
           token: ${{ secrets.token && secrets.token || github.token }}
+          persist-credentials: false
 
       - name: Clone ledger-app-workflows repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,6 +90,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Install dependencies
         run: |

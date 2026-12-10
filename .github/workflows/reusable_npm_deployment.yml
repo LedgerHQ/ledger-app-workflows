@@ -52,6 +52,7 @@ jobs:
           repository: ${{ env.APP_REPOSITORY }}
           ref: ${{ env.APP_REF_NAME }}
           token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Build npm package
         working-directory: ${{ env.PACKAGE_DIRECTORY }}

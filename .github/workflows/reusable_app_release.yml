@@ -56,6 +56,7 @@ jobs:
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_ref_name }}
+          persist-credentials: false
       - name: Check tag against changelog or cargo.toml
         run: |
           if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" == "false"
@@ -101,6 +102,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Checkout ledger-app-workflows
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,6 +111,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Install dependencies
         run: ./ledger-app-workflows/scripts/apt_install.sh tree
