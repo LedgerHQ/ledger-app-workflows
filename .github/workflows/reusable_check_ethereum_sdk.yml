@@ -16,6 +16,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           submodules: recursive
+          persist-credentials: false
 
       - name: Determine SDK reference
         id: determine_sdk_ref
@@ -37,6 +38,7 @@ jobs:
           repository: LedgerHQ/ethereum-plugin-sdk
           path: plugin-sdk
           ref: ${{ steps.determine_sdk_ref.outputs.sdk_ref }}
+          persist-credentials: false
 
       - name: Comparing the SDK hash values
         run: |

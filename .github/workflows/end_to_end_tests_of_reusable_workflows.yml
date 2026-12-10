@@ -23,13 +23,7 @@ concurrency:
 # https://github.com/actions/runner/issues/1541
 # https://github.com/orgs/community/discussions/45342
 
-permissions:
-  contents: write       # Needed for child workflows
-  actions: write        # Needed for child workflows
-  pull-requests: write  # Needed for child workflows
-  attestations: write   # Needed for child workflows
-  id-token: write       # Needed for child workflows
-  packages: read        # Needed for child workflows
+permissions: {}  # Granted per job
 
 jobs:
 
@@ -39,6 +33,10 @@ jobs:
 
   build_sideloaded_applications_for_exchange:
     name: Build sideloaded applications
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     strategy:
       fail-fast: false
       matrix:
@@ -93,6 +91,8 @@ jobs:
 
   merge_libraries_build:
     name: Merge built libraries
+    permissions:
+      contents: read
     needs: build_sideloaded_applications_for_exchange
     runs-on: ubuntu-26.04
     steps:
@@ -104,6 +104,10 @@ jobs:
 
   build_exchange_application:
     name: Build Exchange
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     uses: ./.github/workflows/reusable_build.yml
     with:
       app_repository: LedgerHQ/app-exchange
@@ -116,6 +120,10 @@ jobs:
 
   ragger_tests_exchange:
     name: Run Exchange tests
+    permissions:
+      contents: write       # Ceiling of reusable_ragger_tests.yml jobs
+      actions: write
+      pull-requests: write
     needs:
       - build_exchange_application
       - build_sideloaded_applications_for_exchange
@@ -138,6 +146,10 @@ jobs:
 
   build_boilerplate_application:
     name: Build boilerplate
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     uses: ./.github/workflows/reusable_build.yml
     with:
       app_repository: LedgerHQ/app-boilerplate
@@ -147,6 +159,10 @@ jobs:
 
   ragger_tests_boilerplate:
     name: Run boilerplate tests
+    permissions:
+      contents: write       # Ceiling of reusable_ragger_tests.yml jobs
+      actions: write
+      pull-requests: write
     needs: build_boilerplate_application
     uses: ./.github/workflows/reusable_ragger_tests.yml
     with:
@@ -158,6 +174,11 @@ jobs:
 
   ragger_swap_tests_boilerplate:
     name: Run boilerplate swap tests
+    permissions:
+      contents: write       # Ceiling of reusable_swap_tests.yml jobs
+      actions: write
+      pull-requests: write
+      packages: read
     needs: build_boilerplate_application
     uses: ./.github/workflows/reusable_swap_tests.yml
     with:
@@ -173,6 +194,10 @@ jobs:
 
   build_plugin_boilerplate:
     name: Build plugin boilerplate
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     uses: ./.github/workflows/reusable_build.yml
     with:
       app_repository: LedgerHQ/app-plugin-boilerplate
@@ -184,6 +209,10 @@ jobs:
 
   build_develop_ethereum_app:
     name: Build Ethereum
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     uses: ./.github/workflows/reusable_build.yml
     with:
       # We use public repo of eth because this will be fed to plugin boilerplate tests
@@ -196,6 +225,10 @@ jobs:
 
   ragger_tests_plugin_boilerplate:
     name: Run plugin boilerplate tests
+    permissions:
+      contents: write       # Ceiling of reusable_ragger_tests.yml jobs
+      actions: write
+      pull-requests: write
     needs:
       - build_plugin_boilerplate
       - build_develop_ethereum_app
@@ -215,6 +248,10 @@ jobs:
 
   build_rust_boilerplate_application:
     name: Build rust boilerplate
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     uses: ./.github/workflows/reusable_build.yml
     with:
       app_repository: LedgerHQ/app-boilerplate-rust
@@ -225,6 +262,10 @@ jobs:
 
   ragger_tests_rust_boilerplate:
     name: Run rust boilerplate tests
+    permissions:
+      contents: write       # Ceiling of reusable_ragger_tests.yml jobs
+      actions: write
+      pull-requests: write
     needs: build_rust_boilerplate_application
     uses: ./.github/workflows/reusable_ragger_tests.yml
     with:
@@ -239,6 +280,10 @@ jobs:
 
   deploy_ragger:
     name: Test ragger deployment
+    permissions:
+      contents: write       # Ceiling of reusable_pypi_deployment.yml jobs
+      attestations: write
+      id-token: write
     uses: ./.github/workflows/reusable_pypi_deployment.yml
     with:
       repository_name: LedgerHQ/ragger

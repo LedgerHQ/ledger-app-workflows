@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.127.2] - 2026-12-10
+
+### Changed
+
+- Harden permissions across workflows: per-job `GITHUB_TOKEN` permissions (#320), `persist-credentials: false`.
+- pre-commit: `zizmor` hook.
+
 ## [1.127.1] - 2026-12-08
 
 ### Removed

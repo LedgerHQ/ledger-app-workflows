@@ -76,11 +76,7 @@ on:
         description: 'A token passed from the caller workflow; needed for private repositories or submodules'
         required: false
 
-permissions:
-  contents: write       # Needed for reusable_ragger_tests.yml
-  actions: write        # Needed for reusable_ragger_tests.yml and reusable_build.yml
-  pull-requests: write  # Needed for reusable_ragger_tests.yml
-  packages: read        # Needed to pull the app-builder image
+permissions: {}  # Granted per job
 
 env:
   APP_REPOSITORY: ${{ inputs.app_repository }}
@@ -95,6 +91,8 @@ env:
 jobs:
   compute_artifact_names:
     name: Compute matrix-safe artifact names
+    permissions:
+      contents: read
     runs-on: ubuntu-26.04
     outputs:
       app_binaries_artifact: ${{ steps.compute_names.outputs.app_artifact_name }}
@@ -166,6 +164,10 @@ jobs:
 
   build_app:
     name: Build app to test using the reusable workflow
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     needs: compute_artifact_names
     if: ${{ inputs.download_app_binaries_artifact == '' }}
     uses: ./.github/workflows/reusable_build.yml
@@ -182,6 +184,10 @@ jobs:
 
   build_exchange:
     name: Build Exchange app using the reusable workflow
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     needs: compute_artifact_names
     if: ${{ inputs.exchange_binaries_artifact == '' }}
     uses: ./.github/workflows/reusable_build.yml
@@ -196,6 +202,10 @@ jobs:
 
   build_ethereum:
     name: Build Ethereum app using the reusable workflow
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     needs: compute_artifact_names
     if: ${{ inputs.ethereum_binaries_artifact == '' }}
     uses: ./.github/workflows/reusable_build.yml
@@ -210,6 +220,8 @@ jobs:
 
   get_swap_test_metadata:
     name: Retrieve swap test metadata
+    permissions:
+      contents: read
     runs-on: ubuntu-26.04
     outputs:
       swap_test_dir: ${{ steps.compute_directories.outputs.swap_test_dir }}
@@ -223,6 +235,7 @@ jobs:
           ref: ${{ inputs.app_branch_name }}
           path: app_coin
           token: ${{ secrets.token && secrets.token || github.token }}
+          persist-credentials: false
 
       - name: Install ledgered
         run: python3 -m pip install ledgered
@@ -257,6 +270,10 @@ jobs:
   # This job runs the swap functional tests using the reusable workflow
   ragger_tests_swap:
     name: Run swap functional tests
+    permissions:
+      contents: write       # Ceiling of reusable_ragger_tests.yml jobs
+      actions: write
+      pull-requests: write
     needs: [compute_artifact_names, build_app, build_exchange, build_ethereum, get_swap_test_metadata]
     # build_app may be skipped if download_app_binaries_artifact is provided
     # Always run unless a dependency failed or was cancelled

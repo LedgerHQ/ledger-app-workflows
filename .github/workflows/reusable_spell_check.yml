@@ -61,6 +61,7 @@ jobs:
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
+          persist-credentials: false
 
       - name: Check misspellings
         uses: codespell-project/actions-codespell@e3258cca84ce02b0bb36a3d41f2c18f719a0cc1a # v2.4.3

@@ -41,6 +41,7 @@ jobs:
         with:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_branch_name }}
+          persist-credentials: false
 
       - name: HTML documentation
         run: doxygen "${DOXY_FILE}"

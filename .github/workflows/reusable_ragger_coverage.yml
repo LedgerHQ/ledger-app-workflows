@@ -87,6 +87,10 @@ on:
 jobs:
   build_coverage_app:
     name: Build coverage application
+    permissions:
+      contents: read
+      packages: read        # Needed to pull the app-builder image
+      pull-requests: write  # Ceiling of reusable_build.yml jobs
     uses: ./.github/workflows/reusable_build.yml
     with:
       app_repository: ${{ inputs.app_repository }}
@@ -101,6 +105,10 @@ jobs:
 
   ragger_coverage_tests:
     name: Run coverage tests
+    permissions:
+      contents: write       # Ceiling of reusable_ragger_tests.yml jobs
+      actions: write
+      pull-requests: write
     needs: build_coverage_app
     uses: ./.github/workflows/reusable_ragger_tests.yml
     with:

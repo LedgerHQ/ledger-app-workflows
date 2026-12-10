@@ -92,7 +92,7 @@ jobs:
     container: ${{ vars.APP_BUILDER_REGISTRY && fromJSON(format('{{"image":"{0}/{1}:latest","credentials":{{"username":"{2}","password":"{3}"}}}}', vars.APP_BUILDER_REGISTRY, inputs.builder, github.actor, github.token)) || format('ghcr.io/ledgerhq/ledger-app-builder/{0}:latest', inputs.builder) }}
 
     steps:
-      - name: Clone app repository
+      - name: Clone app repository  # zizmor: ignore[artipacked] git fetch needs credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ inputs.app_repository }}
@@ -108,6 +108,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       # Apps calling ledger_app() and the CMake SDK use the `unit-tests` preset
       - name: Detect CMake presets

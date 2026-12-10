@@ -158,10 +158,7 @@ on:
                      uploaded to codecov.io under the `functionaltests` flag.'
         required: false
 
-permissions:
-  contents: write       # Needed for _open_pr_with_new_snapshots.yml
-  actions: write        # Needed for upload-artifact
-  pull-requests: write  # Needed for _open_pr_with_new_snapshots.yml
+permissions: {}  # Granted per job
 
 env:
   APP_REPOSITORY: ${{ inputs.app_repository }}
@@ -194,6 +191,8 @@ jobs:
     # file, in order to output relevant directories, compatible devices, and other variables needed
     # by following jobs.
     name: Retrieve application metadata
+    permissions:
+      contents: read
     uses: ./.github/workflows/_get_app_metadata.yml
     with:
       app_repository: ${{ inputs.app_repository }}
@@ -204,6 +203,8 @@ jobs:
 
   call_get_test_metadata:
     name: Retrieve test metadata
+    permissions:
+      contents: read
     uses: ./.github/workflows/_get_test_metadata.yml
     with:
       app_repository: ${{ inputs.app_repository }}
@@ -214,6 +215,8 @@ jobs:
 
   compute_test_matrix:
     name: Compute test matrix
+    permissions:
+      contents: read
     needs: call_get_app_metadata
     runs-on: ubuntu-26.04
     steps:
@@ -242,6 +245,8 @@ jobs:
 
   ragger_tests:
     name: Functional tests with Ragger
+    permissions:
+      contents: read
     needs: [call_get_app_metadata, call_get_test_metadata, compute_test_matrix]
     strategy:
       fail-fast: false
@@ -319,6 +324,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Install system dependencies
         run: |
@@ -562,6 +568,8 @@ jobs:
 
   delete_input_artifacts:
     name: Delete downloaded app binary artifacts
+    permissions:
+      actions: write  # Needed to delete artifacts
     needs: ragger_tests
     if: ${{ always() && inputs.delete_input_artifacts_after_test }}
     uses: ./.github/workflows/reusable_erase_artifact.yml
@@ -573,6 +581,8 @@ jobs:
 
   merge_pytest_logs:
     name: Merge pytest logs
+    permissions:
+      contents: read
     needs: ragger_tests
     runs-on: ubuntu-26.04
     if: ${{ inputs.capture_file != '' }}
@@ -598,6 +608,8 @@ jobs:
   ragger_tests_summary:
     # One check per device, named like an unsplit job, gathering the results of the device test groups
     name: Functional tests with Ragger
+    permissions:
+      contents: read
     needs: [ragger_tests, call_get_app_metadata, compute_test_matrix]
     if: ${{ always() && inputs.test_splits > 1 }}
     strategy:
@@ -612,6 +624,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Download stack consumption summaries of each test group
         if: ${{ inputs.post_stack_consumption }}
@@ -714,6 +727,8 @@ jobs:
   delete_group_artifacts:
     # Per-group artifacts are only inputs of the merge jobs: drop them once merged
     name: Delete per-group artifacts
+    permissions:
+      actions: write  # Needed to delete artifacts
     needs: [ragger_tests_summary, merge_pytest_logs, compute_test_matrix]
     if: ${{ always() && inputs.test_splits > 1 }}
     uses: ./.github/workflows/reusable_erase_artifact.yml
@@ -727,6 +742,8 @@ jobs:
   merge_artifacts_if_needed:
     # Merge matrix output
     name: Merge snapshots artifacts
+    permissions:
+      contents: read
     needs: ragger_tests
     runs-on: ubuntu-26.04
     steps:
@@ -747,6 +764,9 @@ jobs:
 
   pr_new_snapshots:
     name: Open a PR with the new snapshots
+    permissions:
+      contents: write       # Needed to push the snapshots branch
+      pull-requests: write  # Needed to open the PR
     needs: [merge_artifacts_if_needed, call_get_app_metadata, call_get_test_metadata]
     if: ${{ inputs.regenerate_snapshots == true }}
     uses: ./.github/workflows/_open_pr_with_new_snapshots.yml
@@ -762,6 +782,8 @@ jobs:
   merge_stack_summaries:
     # One artifact holding the stack summaries of every device
     name: Merge stack consumption summaries
+    permissions:
+      contents: read
     needs: [ragger_tests, ragger_tests_summary]
     if: ${{ always() && inputs.post_stack_consumption }}
     runs-on: ubuntu-26.04
@@ -777,6 +799,9 @@ jobs:
 
   post_stack_consumption:
     name: Post stack consumption summary on PR
+    permissions:
+      contents: read
+      pull-requests: write  # Needed to post the PR comment
     needs: [ragger_tests, call_get_app_metadata, ragger_tests_summary, merge_stack_summaries]
     if: ${{ always() && inputs.post_stack_consumption && github.event_name == 'pull_request' }}
     runs-on: ubuntu-26.04
@@ -801,6 +826,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Install dependencies for comment generation
         run: ./ledger-app-workflows/scripts/apt_install.sh -n -R binutils

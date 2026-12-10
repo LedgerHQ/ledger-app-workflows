@@ -97,11 +97,7 @@ on:
         default: ''
         type: string
 
-permissions:
-  contents: read
-  actions: write        # Needed for upload-artifact
-  pull-requests: write  # Needed to post PR comments
-  packages: read        # Needed to pull the app-builder image
+permissions: {}  # Granted per job
 
 env:
   APP_REPOSITORY: ${{ inputs.app_repository }}
@@ -124,6 +120,8 @@ jobs:
     # file, in order to output relevant directories, compatible devices, and other variables needed
     # by following jobs.
     name: Retrieve application metadata
+    permissions:
+      contents: read
     uses: ./.github/workflows/_get_app_metadata.yml
     with:
       app_repository: ${{ inputs.app_repository }}
@@ -136,6 +134,9 @@ jobs:
 
   build:
     name: Build application for all selected devices
+    permissions:
+      contents: read
+      packages: read  # Needed to pull the app-builder image
     needs: call_get_app_metadata
     strategy:
       fail-fast: false
@@ -161,6 +162,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Set device-specific environment variables
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' }}
@@ -291,6 +293,8 @@ jobs:
 
   merge_artifacts:
     name: Merge build artifacts
+    permissions:
+      contents: read
     needs: build
     runs-on: ubuntu-26.04
     if: ${{ inputs.upload_app_binaries_artifact != '' }}
@@ -305,6 +309,8 @@ jobs:
   # The following jobs are used in PRs, to compare builds between source and target branches.
   call_get_target_app_metadata:
     name: Retrieve target branch metadata
+    permissions:
+      contents: read
     if: ${{ inputs.build_comparison && github.event_name == 'pull_request' && inputs.upload_app_binaries_artifact != '' }}
     uses: ./.github/workflows/_get_app_metadata.yml
     with:
@@ -315,6 +321,9 @@ jobs:
 
   build_target_branch:
     name: Build target branch sources for all selected devices
+    permissions:
+      contents: read
+      packages: read  # Needed to pull the app-builder image
     if: ${{ inputs.build_comparison && github.event_name == 'pull_request' && inputs.upload_app_binaries_artifact != '' }}
     needs: [call_get_app_metadata, call_get_target_app_metadata]
     strategy:
@@ -341,6 +350,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Set device-specific environment variables
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' }}
@@ -468,6 +478,8 @@ jobs:
 
   merge_artifacts_target_branch:
     name: Merge build artifacts (target branch)
+    permissions:
+      contents: read
     needs: build_target_branch
     runs-on: ubuntu-26.04
     if: ${{ inputs.build_comparison && github.event_name == 'pull_request' && inputs.upload_app_binaries_artifact != '' }}
@@ -481,6 +493,9 @@ jobs:
 
   diff_elf_sizes:
     name: Report ELF section sizes and post PR comment
+    permissions:
+      contents: read
+      pull-requests: write  # Needed to post the PR comment
     needs: [call_get_app_metadata, merge_artifacts, merge_artifacts_target_branch]
     runs-on: ubuntu-26.04
     if: ${{ inputs.build_comparison && github.event_name == 'pull_request' && inputs.upload_app_binaries_artifact != '' }}
@@ -492,6 +507,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Install binutils
         run: ./ledger-app-workflows/scripts/apt_install.sh -n -R binutils

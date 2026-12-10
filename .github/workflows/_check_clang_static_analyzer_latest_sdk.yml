@@ -54,6 +54,7 @@ jobs:
           repository: LedgerHQ/ledger-app-workflows
           path: ./ledger-app-workflows
           ref: ${{ fromJSON(toJSON(job)).workflow_sha }}
+          persist-credentials: false
 
       - name: Clone app repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +63,7 @@ jobs:
           path: app-repository
           submodules: recursive
           token: ${{ secrets.token && secrets.token || github.token }}
+          persist-credentials: false
 
       - name: Clone SDK
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,6 +71,7 @@ jobs:
           repository: LedgerHQ/ledger-secure-sdk
           path: sdk
           ref: master
+          persist-credentials: false
 
       - name: Build with Clang Static Analyzer
         if: ${{ inputs.is_rust == 'false'}}

@@ -118,6 +118,7 @@ jobs:
           repository: ${{ inputs.app_repository }}
           ref: ${{ inputs.app_ref }}
           token: ${{ secrets.token }}
+          persist-credentials: false
 
       - name: Free disk space on runner
         shell: bash
