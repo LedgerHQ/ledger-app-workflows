@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Sourced helpers
 
-# Same rule as the deployment pipeline
+# Takes the app manifest; requires ledgered >= 0.21.0
 is_cmake_app() {
-    local build_dir="$1"
-    grep -qE '^[[:space:]]*ledger_app[[:space:]]*\(' "${build_dir}/CMakeLists.txt" 2>/dev/null
+    local build_system
+    if ! build_system=$(ledger-manifest --get-build-system "$1"); then
+        echo "Failed to get the build system from '$1' (ledgered >= 0.21.0 required)" >&2
+        exit 1
+    fi
+    [[ "${build_system}" == cmake ]]
 }
 
 check_cmake_sdk() {

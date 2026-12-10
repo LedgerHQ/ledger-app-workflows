@@ -121,7 +121,7 @@ jobs:
           else
             # App whose CMakeLists.txt calls ledger_app()
             source ./ledger-app-workflows/scripts/utils.sh
-            is_cmake_app "$(ledger-manifest -ob ledger_app.toml)" && USE_CMAKE_PRESETS=true
+            is_cmake_app ledger_app.toml && USE_CMAKE_PRESETS=true
           fi
           # Read by the next steps
           echo "USE_CMAKE_PRESETS=${USE_CMAKE_PRESETS}" >> "${GITHUB_ENV}"

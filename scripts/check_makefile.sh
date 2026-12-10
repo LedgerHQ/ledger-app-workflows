@@ -128,9 +128,8 @@ main() (
         entrypoint_filepath=${entrypoint_filepath%.c}.o
 
         build_dir=$(ledger-manifest -ob ledger_app.toml)
-        if is_cmake_app "${build_dir}"; then
-            USE_CMAKE=true
-        fi
+        USE_CMAKE=false
+        is_cmake_app ledger_app.toml && USE_CMAKE=true
 
         if [ -n "${build_dir}" ]; then
             for cur_manifest in $manifests_list; do

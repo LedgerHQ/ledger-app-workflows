@@ -42,7 +42,6 @@ help() {
     echo "  -m <file>   : Manifest (file or directory)"
     echo "  -t <device> : Targeted device"
     echo "  -r          : Rust application"
-    echo "  -k          : Force the CMake build (otherwise detected from the build directory CMakeLists.txt)"
     echo "  -v          : Verbose mode"
     echo "  -h          : Displays this help"
     echo
@@ -55,7 +54,7 @@ help() {
 #
 #===============================================================================
 
-while getopts ":a:b:c:d:m:t:w:rkvh" opt; do
+while getopts ":a:b:c:d:m:t:w:rvh" opt; do
     case ${opt} in
         a)  APP_DIR=${OPTARG}   ;;
         b)  BUILD_DIR=${OPTARG} ;;
@@ -65,7 +64,6 @@ while getopts ":a:b:c:d:m:t:w:rkvh" opt; do
         t)  TARGET=${OPTARG}    ;;
         w)  WORKFLOWS_DIR=${OPTARG} ;;
         r)  IS_RUST=true ;;
-        k)  USE_CMAKE=true ;;
         v)  VERBOSE=true ;;
         h)  help ;;
 
@@ -99,7 +97,7 @@ if [[ "${REQUESTED_CHECK}" != app_load_params ]]; then
     REPO_NAME=${REPO_NAME%%.*}
 fi
 
-if [[ "${IS_RUST}" == false && -n "${BUILD_DIR}" ]] && is_cmake_app "${APP_DIR}/${BUILD_DIR}"; then
+if [[ -n "${APP_DIR}" ]] && is_cmake_app "${APP_DIR}/ledger_app.toml"; then
     USE_CMAKE=true
 fi
 
@@ -273,7 +271,7 @@ call_step() {
             COMMAND="python3 ${DATABASE_DIR}/scripts/app_load_params_check.py --database_path ${DATABASE_DIR}/app-load-params-db.json --app_manifests_path ${MANIFEST_DIR}"
             ;;
         "makefile")
-            COMMAND="USE_CMAKE=${USE_CMAKE} ${dirName}/check_makefile.sh ${APP_DIR} ${REPO_NAME} ${MANIFEST_DIR} ${WORKFLOWS_DIR} ${IS_RUST} ${TARGET}"
+            COMMAND="${dirName}/check_makefile.sh ${APP_DIR} ${REPO_NAME} ${MANIFEST_DIR} ${WORKFLOWS_DIR} ${IS_RUST} ${TARGET}"
             ;;
         "readme")
             COMMAND="${dirName}/check_readme.sh ${APP_DIR} ${REPO_NAME}"
