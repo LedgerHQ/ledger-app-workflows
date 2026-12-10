@@ -69,7 +69,9 @@ jobs:
           path: ${{ inputs.download_manifest_artifact_name }}
 
       - name: Install dependencies
-        run: ./ledger-app-workflows/scripts/apt_install.sh -R imagemagick
+        run: |
+            ./ledger-app-workflows/scripts/apt_install.sh -R imagemagick
+            pip install ledgered
 
       - name: Run script
         run: |
