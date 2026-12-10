@@ -110,15 +110,7 @@ jobs:
           build_directory="$(ledger-manifest --output-build-directory "$APP_MANIFEST")"
 
           # checking the manifest with the repo
-          # 'ledger-manifest --check' only accepts a Makefile
-          if [ "$(ledger-manifest --output-sdk "$APP_MANIFEST")" != "rust" ] \
-             && [ ! -f "${build_directory}/Makefile" ] \
-             && [ -f "${build_directory}/CMakeLists.txt" ];
-          then
-              echo "CMake application: found ${build_directory}/CMakeLists.txt in the build directory."
-          else
-              ledger-manifest --check . "$APP_MANIFEST"
-          fi
+          ledger-manifest --check . "$APP_MANIFEST"
 
           # build directory
           echo "build_directory=${build_directory}" >> "${GITHUB_OUTPUT}"
@@ -142,7 +134,7 @@ jobs:
 
           # shellcheck source=/dev/null
           source ./ledger-app-workflows/scripts/utils.sh
-          if [ "$(ledger-manifest --output-sdk "$APP_MANIFEST")" != "rust" ] && is_cmake_app "${build_directory}"; then
+          if is_cmake_app "$APP_MANIFEST"; then
               echo "is_cmake=true" >> "${GITHUB_OUTPUT}"
           else
               echo "is_cmake=false" >> "${GITHUB_OUTPUT}"
