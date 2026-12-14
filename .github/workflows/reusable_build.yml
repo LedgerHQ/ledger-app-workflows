@@ -171,6 +171,8 @@ jobs:
           eval "BOLOS_SDK=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK"
           echo "BOLOS_SDK=${BOLOS_SDK}" >> "${GITHUB_ENV}"
           echo "BOLOS_SDK will be set to: ${BOLOS_SDK}"
+          DEVICE=${{ matrix.device }}
+          echo "ADDITIONAL_ARGS=TARGET=${DEVICE/nanosp/nanos2}" >> "${GITHUB_ENV}"
 
       - name: Checkout SDK
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' && inputs.sdk_reference != '' }}
@@ -180,8 +182,6 @@ jobs:
           echo "Using BOLOS_SDK: ${BOLOS_SDK}"
           echo "Checking out reference '${SDK_REFERENCE}'..."
           git fetch -apt && git checkout ${SDK_REFERENCE}
-          DEVICE=${{ matrix.device }}
-          echo "ADDITIONAL_ARGS=TARGET=${DEVICE/sp/s2}" >> "${GITHUB_ENV}"
 
       - name: Build application
         id: "build"
@@ -359,6 +359,8 @@ jobs:
           eval "BOLOS_SDK=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK"
           echo "BOLOS_SDK=${BOLOS_SDK}" >> "${GITHUB_ENV}"
           echo "BOLOS_SDK will be set to: ${BOLOS_SDK}"
+          DEVICE=${{ matrix.device }}
+          echo "ADDITIONAL_ARGS=TARGET=${DEVICE/nanosp/nanos2}" >> "${GITHUB_ENV}"
 
       - name: Checkout SDK
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' && inputs.sdk_reference != '' }}
@@ -368,8 +370,6 @@ jobs:
           echo "Using BOLOS_SDK: ${BOLOS_SDK}"
           echo "Checking out reference '${SDK_REFERENCE}'..."
           git fetch -apt && git checkout ${SDK_REFERENCE}
-          DEVICE=${{ matrix.device }}
-          echo "ADDITIONAL_ARGS=TARGET=${DEVICE/sp/s2}" >> "${GITHUB_ENV}"
 
       - name: Build application
         id: "build"

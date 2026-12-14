@@ -173,7 +173,7 @@ jobs:
             cmake --preset "${PRESET}" "${CMAKE_ARGS[@]}"
             cmake --build --preset "${PRESET}" -j
           else
-            make BOLOS_SDK="${{ matrix.sdk }}" ${FLAGS}
+            make BOLOS_SDK="${{ matrix.sdk }}" TARGET="${DEVICE/nanosp/nanos2}" ${FLAGS}
           fi
 
       - name: Perform CodeQL Analysis
