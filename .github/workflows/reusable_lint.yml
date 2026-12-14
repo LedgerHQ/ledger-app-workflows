@@ -62,22 +62,22 @@ jobs:
 
       - name: Check for deprecated inputs
         run: |
-          if [ -n "${{ inputs.version }}" ]; then
+          if [ -n "${VERSION}" ]; then
             echo "::warning title=Deprecated 'version' input::It can be removed from your workflow"
           fi
-          if [ -n "${{ inputs.extensions }}" ]; then
+          if [ -n "${EXTENSIONS}" ]; then
             echo "::warning title=Deprecated 'extensions' input::It can be removed from your workflow"
           fi
 
       - name: Lint check for C app
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' || inputs.repo_is_tool }}
         run:
-          clang-format --dry-run --Werror $(find ${{ inputs.source }} -type f \( -name '*.c' -o -name '*.h' \))
+          clang-format --dry-run --Werror $(find ${SOURCE} -type f \( -name '*.c' -o -name '*.h' \))
 
       - name: Lint check for Rust app
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'true'}}
         run: |
-          for dir in ${{ inputs.source }}; do
+          for dir in ${SOURCE}; do
             echo "::group::cargo fmt --check in ${dir}"
             (cd "${dir}" && cargo fmt --all -- --check)
             echo "::endgroup::"

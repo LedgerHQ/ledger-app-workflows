@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.127.5] - 2026-12-14
+
+### Changed
+
+- `workflows_checking.yml`: new `zizmor` and `actionlint` jobs, per-job permissions.
+- `workflows_checking.yml`: octoscan ignores the GitHub-hosted `ubuntu-26.04` label.
+
+### Fixed
+
+- Fix `zizmor` high and medium `template-injection` findings: expressions moved to `env`.
+
 ## [1.127.4] - 2026-12-14
 
 ### Changed

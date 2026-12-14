@@ -22,9 +22,9 @@ jobs:
         id: determine_sdk_ref
         run: |
           if [ "${{ github.event_name }}" = 'pull_request' ]; then
-            ref_to_use="${{ github.base_ref }}"
+            ref_to_use="${GITHUB_BASE_REF}"
           else
-            ref_to_use="${{ github.ref_name }}"
+            ref_to_use="${GITHUB_REF_NAME}"
           fi
           if [ "$ref_to_use" = "main" ] || [ "$ref_to_use" = "master" ]; then
             echo "sdk_ref=master" >> "${GITHUB_OUTPUT}"
@@ -49,7 +49,9 @@ jobs:
             exit 0
           else
             echo "SDK versions mismatch!"
-            echo "Local SDK submodule hash: $repo_sdk_hash (checked out from '${{ github.ref }}')"
-            echo "Reference SDK submodule hash: $current_sdk_hash (checked out from '${{ steps.determine_sdk_ref.outputs.sdk_ref }}'"
+            echo "Local SDK submodule hash: $repo_sdk_hash (checked out from '${GITHUB_REF}')"
+            echo "Reference SDK submodule hash: $current_sdk_hash (checked out from '${STEPS_DETERMINE_SDK_REF_OUTPUTS_SDK_REF}'"
             exit 1
           fi
+        env:
+          STEPS_DETERMINE_SDK_REF_OUTPUTS_SDK_REF: ${{ steps.determine_sdk_ref.outputs.sdk_ref }}

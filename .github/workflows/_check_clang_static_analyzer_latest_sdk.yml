@@ -46,6 +46,8 @@ jobs:
         device: ${{ fromJSON(inputs.run_for_devices) }}
     runs-on: ubuntu-26.04
     container: ${{ vars.APP_BUILDER_REGISTRY && fromJSON(format('{{"image":"{0}/ledger-app-builder:latest","credentials":{{"username":"{1}","password":"{2}"}}}}', vars.APP_BUILDER_REGISTRY, github.actor, github.token)) || 'ghcr.io/ledgerhq/ledger-app-builder/ledger-app-builder:latest' }}
+    env:
+      DEVICE: ${{ matrix.device }}
 
     steps:
       - name: Clone ledger-app-workflows repository
@@ -77,7 +79,7 @@ jobs:
         if: ${{ inputs.is_rust == 'false'}}
         run: |
             BOLOS_SDK=${GITHUB_WORKSPACE}/sdk && \
-            ./ledger-app-workflows/scripts/check_all.sh -c scan -t "${{ matrix.device }}" \
+            ./ledger-app-workflows/scripts/check_all.sh -c scan -t "${DEVICE}" \
               -a ./app-repository -b "${RELATIVE_APP_DIRECTORY}"
 
       - name: Upload scan result
