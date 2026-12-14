@@ -156,6 +156,7 @@ main() (
 
                         make -C "${build_dir}"  \
                             BOLOS_SDK="${BOLOS_SDK}" \
+                            TARGET="${build_target}" \
                             --dry-run build/"${build_target}"/obj/app/"${entrypoint_filepath}" 2>&1 | tee build_dry_run_output.txt
                     fi
 

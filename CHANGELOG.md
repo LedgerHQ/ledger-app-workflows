@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.127.4] - 2026-12-14
+
+### Changed
+
+- Always pass `TARGET` to `make`, the builder SDKs no longer provide a `.target` file:
+  - `reusable_build.yml`: `TARGET` was only given when `sdk_reference` was set.
+  - `reusable_codeql_checks.yml`, `check_all.sh`, `check_makefile.sh`.
+  - `makefile_dump.py`: new `--target` option.
+- `check_all.sh`: without `-t`, `manifest` and `scan` run on all devices instead of the SDK `.target` one.
+
 ## [1.127.3] - 2026-12-10
 
 ### Fixed

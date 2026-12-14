@@ -40,7 +40,7 @@ help() {
     echo "  -a <dir>    : Application directory"
     echo "  -b <dir>    : Application build directory"
     echo "  -m <file>   : Manifest (file or directory)"
-    echo "  -t <device> : Targeted device"
+    echo "  -t <device> : Targeted device (default: all devices of ledger_app.toml)"
     echo "  -r          : Rust application"
     echo "  -v          : Verbose mode"
     echo "  -h          : Displays this help"
@@ -106,11 +106,6 @@ make_option=(-j -C "${APP_DIR}/${BUILD_DIR}")
 if [[ ${VERBOSE} == false ]]; then
     make_option+=(-s --no-print-directory)
     verbose_mode=(-q)
-fi
-
-# Check if TARGET is already setup
-if [[ (-z ${TARGET}) && ("${REQUESTED_CHECK}" =~ (manifest|scan)) ]]; then
-    TARGET=$(make "${make_option[@]}" listinfo 2>/dev/null | grep -w TARGET | cut -d'=' -f2)
 fi
 
 # Check if MANIFEST is given in parameter
@@ -190,7 +185,7 @@ scan_command() {
         local scan_dir="build/scan/${preset}"
         echo "(cd ${APP_DIR}/${BUILD_DIR} && cmake --preset ${preset} -B ${scan_dir} -DENABLE_SDK_WERROR=ON && cmake --build ${scan_dir} --target scan-build)"
     else
-        echo "make ${make_option[*]} ENABLE_SDK_WERROR=1 scan-build"
+        echo "make ${make_option[*]} TARGET=${preset} ENABLE_SDK_WERROR=1 scan-build"
     fi
 }
 
@@ -225,7 +220,7 @@ call_step() {
                 if [[ "${IS_RUST}" == true ]]; then
                     COMMAND="(cd ${APP_DIR} && python3 ${dirName}/cargo_metadata_dump.py --device ${TARGET} --app_build_path ${BUILD_DIR} --json_path ${MANIFEST_FILE})"
                 else
-                    COMMAND="(cd ${APP_DIR} && python3 ${dirName}/makefile_dump.py --app_build_path ${BUILD_DIR} --json_path ${MANIFEST_FILE} $(cmake_preset_arg "${TARGET}"))"
+                    COMMAND="(cd ${APP_DIR} && python3 ${dirName}/makefile_dump.py --app_build_path ${BUILD_DIR} --json_path ${MANIFEST_FILE} --target ${TARGET/nanosp/nanos2} $(cmake_preset_arg "${TARGET}"))"
                 fi
             else
                 log_step "Get ${step} (All targets)"
@@ -240,7 +235,7 @@ call_step() {
                     if [[ "${IS_RUST}" == true ]]; then
                         COMMAND="(cd ${APP_DIR} && python3 ${dirName}/cargo_metadata_dump.py --device ${tgt} --app_build_path ${BUILD_DIR} --json_path ${MANIFEST_DIR}/manifest_${tgt}.json)"
                     else
-                        COMMAND="(cd ${APP_DIR} && python3 ${dirName}/makefile_dump.py --app_build_path ${BUILD_DIR} --json_path ${MANIFEST_DIR}/manifest_${tgt}.json $(cmake_preset_arg "${tgt}"))"
+                        COMMAND="(cd ${APP_DIR} && python3 ${dirName}/makefile_dump.py --app_build_path ${BUILD_DIR} --json_path ${MANIFEST_DIR}/manifest_${tgt}.json --target ${tgt/nanosp/nanos2} $(cmake_preset_arg "${tgt}"))"
                     fi
                     [[ "${VERBOSE}" == true ]] && echo "Running: ${COMMAND}"
                     eval "${COMMAND}"
