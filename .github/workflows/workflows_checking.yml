@@ -9,14 +9,15 @@ on:
       - develop
   pull_request:
 
-permissions:
-  contents: read
-  actions: read
-  security-events: write
+permissions: {}  # Granted per job
 
 jobs:
   octoscan:
     name: Check with Octoscan
+    permissions:
+      contents: read
+      actions: read  # Needed by upload-sarif on private repositories
+      security-events: write  # Needed to upload SARIF results
     runs-on: ubuntu-26.04
     steps:
       - name: Checkout code
@@ -30,9 +31,44 @@ jobs:
         uses: synacktiv/action-octoscan@6b1cf2343893dfb9e5f75652388bd2dc83f456b0  # v1.0.0
         with:
           disable_rules: "shellcheck,local-action"
+          ignore: 'label .ubuntu-26\.04. is non default'
 
       - name: Upload SARIF file to GitHub
         uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           sarif_file: "${{steps.octoscan.outputs.sarif_output}}"
           category: octoscan
+
+  zizmor:
+    name: Check with zizmor
+    permissions:
+      contents: read
+      actions: read  # Needed by upload-sarif on private repositories
+      security-events: write  # Needed to upload SARIF results
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1  # Same as pre-commit
+
+  actionlint:
+    name: Check with actionlint
+    permissions:
+      contents: read
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint
+        run: |
+          pip install actionlint-py==1.7.12.25  # Same as pre-commit
+          actionlint -shellcheck= -pyflakes=

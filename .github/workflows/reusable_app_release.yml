@@ -59,7 +59,7 @@ jobs:
           persist-credentials: false
       - name: Check tag against changelog or cargo.toml
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" == "false"
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" == "false"
           then
             # For C apps, check that the tag matches the last entry in CHANGELOG.md
             if [ -f CHANGELOG.md ]; then
@@ -83,6 +83,8 @@ jobs:
               echo "Warning: No Cargo.toml found, skipping Cargo.toml version check."
             fi
           fi
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
 
   build_app:
     uses: ./.github/workflows/reusable_build.yml
@@ -130,7 +132,7 @@ jobs:
           mkdir release_assets
           for device_dir in binaries/*; do
             device_name=$(basename "$device_dir")
-            if [ ${{ needs.call_get_app_metadata.outputs.is_rust }} == 'false' ]; then
+            if [ ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST} == 'false' ]; then
               if [ -f "${device_dir}/bin/app.elf" ]; then
                 cp "${device_dir}/bin/app.elf" "release_assets/app-${APP_REF_NAME}-${device_name}.elf"
               fi
@@ -144,6 +146,8 @@ jobs:
 
           echo "Release assets prepared in 'release_assets' directory:"
           tree release_assets
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
 
       - name: Extract release notes from changelog
         id: extract_release_notes

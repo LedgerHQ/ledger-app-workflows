@@ -46,4 +46,4 @@ jobs:
         run: |
             ./ledger-app-workflows/scripts/check_all.sh \
               -c app_load_params -d ./ledger-app-database \
-              -m ${{ inputs.download_manifest_artifact_name }}
+              -m "${DOWNLOAD_MANIFEST_ARTIFACT_NAME}"

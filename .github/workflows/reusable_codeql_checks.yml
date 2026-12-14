@@ -86,7 +86,7 @@ jobs:
         run: |
           if [ "${RUN_FOR_DEVICES}" = "None" ]; then
             # Use the compatible devices from metadata
-            devices_json='${{ needs.call_get_app_metadata.outputs.compatible_devices }}'
+            devices_json='${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}'
           else
             # Convert space-separated string to JSON array
             devices_string="${RUN_FOR_DEVICES}"
@@ -97,10 +97,14 @@ jobs:
           sdks_json=$(echo "${devices_json}" | jq -c 'map("$" + (. | ascii_upcase) + "_SDK")')
 
           echo "sdks_config=${sdks_json}" >> "${GITHUB_OUTPUT}"
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES: ${{ needs.call_get_app_metadata.outputs.compatible_devices }}
 
       - name: Print devices and SDKs
         run: |
-          echo "SDKs: ${{ steps.sdk_list.outputs.sdks_config }}"
+          echo "SDKs: ${STEPS_SDK_LIST_OUTPUTS_SDKS_CONFIG}"
+        env:
+          STEPS_SDK_LIST_OUTPUTS_SDKS_CONFIG: ${{ steps.sdk_list.outputs.sdks_config }}
 
   analyse:
     name: Analyse application
@@ -138,15 +142,15 @@ jobs:
         shell: bash
         run: |
           # Turn '$NANOS_SDK' into 'nanos', to be used in the artifact name
-          device="${SDK#\$}"
-          device="${device%_SDK}"
+          sdk_var="${SDK#\$}"
+          device="${sdk_var%_SDK}"
           echo "DEVICE=${device,,}" >> "${GITHUB_ENV}"
+          echo "BOLOS_SDK=${!sdk_var}" >> "${GITHUB_ENV}"
 
       - name: Checkout SDK
         if: ${{ inputs.sdk_reference != '' }}
         shell: bash
         run: |
-          BOLOS_SDK=${{ matrix.sdk }}
           echo "Checking out reference '${SDK_REFERENCE}' in ${BOLOS_SDK}..."
           git -C "${BOLOS_SDK}" fetch -apt && git -C "${BOLOS_SDK}" checkout ${SDK_REFERENCE}
 
@@ -161,10 +165,9 @@ jobs:
         working-directory: ${{ needs.call_get_app_metadata.outputs.build_directory }}
         shell: bash
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_cmake }}" = "true" ]; then
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_CMAKE}" = "true" ]; then
             # shellcheck source=/dev/null
             source "${GITHUB_WORKSPACE}/ledger-app-workflows/scripts/utils.sh"
-            export BOLOS_SDK=${{ matrix.sdk }}
             check_cmake_sdk "${BOLOS_SDK}"
             PRESET="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
             # Make-style flags (e.g. DEBUG=1) become CMake cache variables
@@ -173,8 +176,10 @@ jobs:
             cmake --preset "${PRESET}" "${CMAKE_ARGS[@]}"
             cmake --build --preset "${PRESET}" -j
           else
-            make BOLOS_SDK="${{ matrix.sdk }}" TARGET="${DEVICE/nanosp/nanos2}" ${FLAGS}
+            make BOLOS_SDK="${BOLOS_SDK}" TARGET="${DEVICE/nanosp/nanos2}" ${FLAGS}
           fi
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_CMAKE: ${{ needs.call_get_app_metadata.outputs.is_cmake }}
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5

@@ -65,6 +65,8 @@ jobs:
         device: ${{ fromJSON(inputs.run_for_devices) }}
     runs-on: ubuntu-26.04
     container: ${{ vars.APP_BUILDER_REGISTRY && fromJSON(format('{{"image":"{0}/ledger-app-builder:latest","credentials":{{"username":"{1}","password":"{2}"}}}}', vars.APP_BUILDER_REGISTRY, github.actor, github.token)) || 'ghcr.io/ledgerhq/ledger-app-builder/ledger-app-builder:latest' }}
+    env:
+      DEVICE: ${{ matrix.device }}
 
     steps:
       - name: Clone ledger-app-workflows repository
@@ -87,9 +89,9 @@ jobs:
       - name: Call Cargo metadata dumper script
         if: ${{ inputs.is_rust == 'true'}}
         run: |
-            ./ledger-app-workflows/scripts/check_all.sh -r -c manifest -t "${{ matrix.device }}" \
+            ./ledger-app-workflows/scripts/check_all.sh -r -c manifest -t "${DEVICE}" \
               -a ./app-repository -b "${RELATIVE_APP_DIRECTORY}" \
-              -m "../manifest_${{ matrix.device }}.json"
+              -m "../manifest_${DEVICE}.json"
 
       - name: Download app binaries
         # Built once by the reusable_build job and reused here, so glyphs can be filtered
@@ -112,17 +114,17 @@ jobs:
         if: ${{ inputs.is_rust == 'false' && inputs.sdk_reference != '' }}
         shell: bash
         run: |
-          eval "SDK_DIR=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK"
+          eval "SDK_DIR=\$$(echo "${DEVICE}" | tr '[:lower:]' '[:upper:]')_SDK"
           echo "Checking out reference '${SDK_REFERENCE}' in ${SDK_DIR}..."
           git -C "${SDK_DIR}" fetch -apt && git -C "${SDK_DIR}" checkout "${SDK_REFERENCE}"
 
       - name: Call Makefile dumper script
         if: ${{ inputs.is_rust == 'false'}}
         run: |
-            eval "BOLOS_SDK=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK" && \
-            ./ledger-app-workflows/scripts/check_all.sh -c manifest -t "${{ matrix.device }}" \
+            eval "BOLOS_SDK=\$$(echo "${DEVICE}" | tr '[:lower:]' '[:upper:]')_SDK" && \
+            ./ledger-app-workflows/scripts/check_all.sh -c manifest -t "${DEVICE}" \
               -a ./app-repository -b "${RELATIVE_APP_DIRECTORY}" \
-              -m "../manifest_${{ matrix.device }}.json"
+              -m "../manifest_${DEVICE}.json"
 
       - name: Upload app manifest
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -43,6 +43,8 @@ jobs:
       matrix:
         device: ${{ fromJSON(inputs.run_for_devices) }}
     runs-on: ubuntu-26.04
+    env:
+      DEVICE: ${{ matrix.device }}
 
     steps:
       - name: Clone ledger-app-workflows repository
@@ -75,5 +77,5 @@ jobs:
 
       - name: Run script
         run: |
-            ./ledger-app-workflows/scripts/check_all.sh -c icons -t "${{ matrix.device }}" \
+            ./ledger-app-workflows/scripts/check_all.sh -c icons -t "${DEVICE}" \
               -a ./app-repository -m "${DOWNLOAD_MANIFEST_ARTIFACT_NAME}"

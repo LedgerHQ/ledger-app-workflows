@@ -55,6 +55,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
       - name: Remove the trigger label
-        run: gh pr edit "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --remove-label "${{ inputs.trigger_label }}"
+        run: gh pr edit "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" --remove-label "${TRIGGER_LABEL}"
         env:
           GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          TRIGGER_LABEL: ${{ inputs.trigger_label }}

@@ -144,6 +144,8 @@ jobs:
         device: ${{ fromJSON(needs.call_get_app_metadata.outputs.compatible_devices) }}
     runs-on: ubuntu-26.04
     container: ${{ vars.APP_BUILDER_REGISTRY && fromJSON(format('{{"image":"{0}/{1}:latest","credentials":{{"username":"{2}","password":"{3}"}}}}', vars.APP_BUILDER_REGISTRY, inputs.builder, github.actor, github.token)) || format('ghcr.io/ledgerhq/ledger-app-builder/{0}:latest', inputs.builder) }}
+    env:
+      DEVICE: ${{ matrix.device }}
 
     steps:
       - name: Clone
@@ -168,10 +170,9 @@ jobs:
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' }}
         shell: bash
         run: |
-          eval "BOLOS_SDK=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK"
+          eval "BOLOS_SDK=\$$(echo "${DEVICE}" | tr '[:lower:]' '[:upper:]')_SDK"
           echo "BOLOS_SDK=${BOLOS_SDK}" >> "${GITHUB_ENV}"
           echo "BOLOS_SDK will be set to: ${BOLOS_SDK}"
-          DEVICE=${{ matrix.device }}
           echo "ADDITIONAL_ARGS=TARGET=${DEVICE/nanosp/nanos2}" >> "${GITHUB_ENV}"
 
       - name: Checkout SDK
@@ -188,9 +189,9 @@ jobs:
         working-directory: ${{ needs.call_get_app_metadata.outputs.build_directory }}
         shell: bash
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" = "true" ];
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" = "true" ];
           then
-              BUILD_DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanosplus/')"
+              BUILD_DEVICE_NAME="$(echo "${DEVICE}" | sed 's/nanosp/nanosplus/')"
               # Update the Rust SDK crate
               cargo update ledger_device_sdk
               # Build application
@@ -216,16 +217,16 @@ jobs:
           else
               echo "Using BOLOS_SDK: ${BOLOS_SDK}"
               BUILD_SYSTEM="make"
-              if [ "${{ needs.call_get_app_metadata.outputs.is_cmake }}" = "true" ]; then
+              if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_CMAKE}" = "true" ]; then
                 BUILD_SYSTEM="cmake"
               fi
               if [ "${BUILD_SYSTEM}" = "cmake" ]; then
                 # shellcheck source=/dev/null
                 source "${GITHUB_WORKSPACE}/ledger-app-workflows/scripts/utils.sh"
                 check_cmake_sdk "${BOLOS_SDK}"
-                PRESET="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
+                PRESET="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
                 # Make-style flags (e.g. DEBUG=1) become CMake cache variables
-                cmake_flags_to_args "${PRESET}" ${{ needs.call_get_app_metadata.outputs.flags }}
+                cmake_flags_to_args "${PRESET}" ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_FLAGS}
                 if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                   CMAKE_ARGS+=(-DDEBUG_OS_STACK_CONSUMPTION=ON)
                 fi
@@ -236,51 +237,66 @@ jobs:
                 if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                   STACK_FLAG="DEBUG_OS_STACK_CONSUMPTION=1"
                 fi
-                make -j ${{ needs.call_get_app_metadata.outputs.flags }} ${ADDITIONAL_ARGS} ${STACK_FLAG} BOLOS_SDK="${BOLOS_SDK}"
+                make -j ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_FLAGS} ${ADDITIONAL_ARGS} ${STACK_FLAG} BOLOS_SDK="${BOLOS_SDK}"
               fi
               echo "build_system=${BUILD_SYSTEM}" >> "${GITHUB_OUTPUT}"
-              echo "binary_path=${{ needs.call_get_app_metadata.outputs.build_directory }}/build" >> "${GITHUB_OUTPUT}"
+              echo "binary_path=${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build" >> "${GITHUB_OUTPUT}"
           fi
           echo "binary_path=${binary_path}"
           echo "Build complete"
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_CMAKE: ${{ needs.call_get_app_metadata.outputs.is_cmake }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_FLAGS: ${{ needs.call_get_app_metadata.outputs.flags }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY: ${{ needs.call_get_app_metadata.outputs.build_directory }}
 
       - name: Remove build artifacts before upload
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" = "true" ];
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" = "true" ];
           then
-              find ${{ steps.build.outputs.binary_path }} -mindepth 3 -maxdepth 3 -type d -exec rm -rf {} +
-              rm -rf ${{ steps.build.outputs.binary_path }}/release
-          elif [ "${{ steps.build.outputs.build_system }}" = "cmake" ]; then
+              find ${STEPS_BUILD_OUTPUTS_BINARY_PATH} -mindepth 3 -maxdepth 3 -type d -exec rm -rf {} +
+              rm -rf ${STEPS_BUILD_OUTPUTS_BINARY_PATH}/release
+          elif [ "${STEPS_BUILD_OUTPUTS_BUILD_SYSTEM}" = "cmake" ]; then
               # CMake also leaves files (CMakeCache.txt, app.map, ...) next to bin/
-              find ${{ steps.build.outputs.binary_path }} -mindepth 2 -maxdepth 2 ! -name 'bin' -exec rm -rf {} +
+              find ${STEPS_BUILD_OUTPUTS_BINARY_PATH} -mindepth 2 -maxdepth 2 ! -name 'bin' -exec rm -rf {} +
           else
-              find ${{ steps.build.outputs.binary_path }} -mindepth 2 -maxdepth 2 -type d ! -name 'bin' -exec rm -r {} +
+              find ${STEPS_BUILD_OUTPUTS_BINARY_PATH} -mindepth 2 -maxdepth 2 -type d ! -name 'bin' -exec rm -r {} +
           fi
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
+          STEPS_BUILD_OUTPUTS_BINARY_PATH: ${{ steps.build.outputs.binary_path }}
+          STEPS_BUILD_OUTPUTS_BUILD_SYSTEM: ${{ steps.build.outputs.build_system }}
 
       - name: Prepare to upload as lib
         if: ${{ inputs.upload_as_lib_artifact != '' }}
         shell: bash
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" = "true" ];
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" = "true" ];
           then
-            C_DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
+            C_DEVICE_NAME="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
             echo "C_DEVICE_NAME=$C_DEVICE_NAME"
-            RUST_DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/sp/splus/')"
+            RUST_DEVICE_NAME="$(echo "${DEVICE}" | sed 's/sp/splus/')"
             echo "RUST_DEVICE_NAME=$RUST_DEVICE_NAME"
-            ELF_NAME=$(cargo metadata --manifest-path ${{ needs.call_get_app_metadata.outputs.build_directory }}/Cargo.toml --no-deps --format-version 1 | jq -r '.packages[] | select(.metadata.ledger != null) | .name')
+            ELF_NAME=$(cargo metadata --manifest-path ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/Cargo.toml --no-deps --format-version 1 | jq -r '.packages[] | select(.metadata.ledger != null) | .name')
             echo "ELF_NAME=$ELF_NAME"
-            mv "${{ steps.build.outputs.binary_path }}/${RUST_DEVICE_NAME}/release/${ELF_NAME}" "${{ steps.build.outputs.binary_path }}/${UPLOAD_AS_LIB_ARTIFACT}_${C_DEVICE_NAME}.elf"
-            rm -rf "${{ steps.build.outputs.binary_path }}/${RUST_DEVICE_NAME}"
+            mv "${STEPS_BUILD_OUTPUTS_BINARY_PATH}/${RUST_DEVICE_NAME}/release/${ELF_NAME}" "${STEPS_BUILD_OUTPUTS_BINARY_PATH}/${UPLOAD_AS_LIB_ARTIFACT}_${C_DEVICE_NAME}.elf"
+            rm -rf "${STEPS_BUILD_OUTPUTS_BINARY_PATH}/${RUST_DEVICE_NAME}"
           else
-            DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
-            find "${{ needs.call_get_app_metadata.outputs.build_directory }}/build/${DEVICE_NAME}/" -type f -name 'app.elf' -exec mv {} "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" \;
-            rm -r ${{ needs.call_get_app_metadata.outputs.build_directory }}/build/*
-            mv "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" "${{ needs.call_get_app_metadata.outputs.build_directory }}/build/"
+            DEVICE_NAME="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
+            find "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build/${DEVICE_NAME}/" -type f -name 'app.elf' -exec mv {} "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" \;
+            rm -r ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build/*
+            mv "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build/"
           fi
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY: ${{ needs.call_get_app_metadata.outputs.build_directory }}
+          STEPS_BUILD_OUTPUTS_BINARY_PATH: ${{ steps.build.outputs.binary_path }}
 
       - name: Display structure of binary files
         run: |
-          ls -1 ${{ steps.build.outputs.binary_path }}
+          ls -1 ${STEPS_BUILD_OUTPUTS_BINARY_PATH}
+        env:
+          STEPS_BUILD_OUTPUTS_BINARY_PATH: ${{ steps.build.outputs.binary_path }}
 
       - name: Upload app binary
         if: ${{ inputs.upload_app_binaries_artifact != '' }}
@@ -332,6 +348,8 @@ jobs:
         device: ${{ fromJSON(needs.call_get_app_metadata.outputs.compatible_devices) }}
     runs-on: ubuntu-26.04
     container: ${{ vars.APP_BUILDER_REGISTRY && fromJSON(format('{{"image":"{0}/{1}:latest","credentials":{{"username":"{2}","password":"{3}"}}}}', vars.APP_BUILDER_REGISTRY, inputs.builder, github.actor, github.token)) || format('ghcr.io/ledgerhq/ledger-app-builder/{0}:latest', inputs.builder) }}
+    env:
+      DEVICE: ${{ matrix.device }}
 
     steps:
       - name: Clone
@@ -356,10 +374,9 @@ jobs:
         if: ${{ needs.call_get_app_metadata.outputs.is_rust == 'false' }}
         shell: bash
         run: |
-          eval "BOLOS_SDK=\$$(echo ${{ matrix.device }} | tr '[:lower:]' '[:upper:]')_SDK"
+          eval "BOLOS_SDK=\$$(echo "${DEVICE}" | tr '[:lower:]' '[:upper:]')_SDK"
           echo "BOLOS_SDK=${BOLOS_SDK}" >> "${GITHUB_ENV}"
           echo "BOLOS_SDK will be set to: ${BOLOS_SDK}"
-          DEVICE=${{ matrix.device }}
           echo "ADDITIONAL_ARGS=TARGET=${DEVICE/nanosp/nanos2}" >> "${GITHUB_ENV}"
 
       - name: Checkout SDK
@@ -376,9 +393,9 @@ jobs:
         working-directory: ${{ needs.call_get_app_metadata.outputs.build_directory }}
         shell: bash
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" = "true" ];
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" = "true" ];
           then
-              BUILD_DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanosplus/')"
+              BUILD_DEVICE_NAME="$(echo "${DEVICE}" | sed 's/nanosp/nanosplus/')"
               # Update the Rust SDK crate
               cargo update ledger_device_sdk
               # Build application
@@ -404,16 +421,16 @@ jobs:
           else
               echo "Using BOLOS_SDK: ${BOLOS_SDK}"
               BUILD_SYSTEM="make"
-              if [ "${{ needs.call_get_target_app_metadata.outputs.is_cmake }}" = "true" ]; then
+              if [ "${NEEDS_CALL_GET_TARGET_APP_METADATA_OUTPUTS_IS_CMAKE}" = "true" ]; then
                 BUILD_SYSTEM="cmake"
               fi
               if [ "${BUILD_SYSTEM}" = "cmake" ]; then
                 # shellcheck source=/dev/null
                 source "${GITHUB_WORKSPACE}/ledger-app-workflows/scripts/utils.sh"
                 check_cmake_sdk "${BOLOS_SDK}"
-                PRESET="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
+                PRESET="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
                 # Make-style flags (e.g. DEBUG=1) become CMake cache variables
-                cmake_flags_to_args "${PRESET}" ${{ needs.call_get_app_metadata.outputs.flags }}
+                cmake_flags_to_args "${PRESET}" ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_FLAGS}
                 if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                   CMAKE_ARGS+=(-DDEBUG_OS_STACK_CONSUMPTION=ON)
                 fi
@@ -424,48 +441,63 @@ jobs:
                 if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                   STACK_FLAG="DEBUG_OS_STACK_CONSUMPTION=1"
                 fi
-                make -j ${{ needs.call_get_app_metadata.outputs.flags }} ${ADDITIONAL_ARGS} ${STACK_FLAG} BOLOS_SDK="${BOLOS_SDK}"
+                make -j ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_FLAGS} ${ADDITIONAL_ARGS} ${STACK_FLAG} BOLOS_SDK="${BOLOS_SDK}"
               fi
               echo "build_system=${BUILD_SYSTEM}" >> "${GITHUB_OUTPUT}"
-              echo "binary_path=${{ needs.call_get_app_metadata.outputs.build_directory }}/build" >> "${GITHUB_OUTPUT}"
+              echo "binary_path=${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build" >> "${GITHUB_OUTPUT}"
           fi
           echo "binary_path=${binary_path}"
           echo "Build complete"
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
+          NEEDS_CALL_GET_TARGET_APP_METADATA_OUTPUTS_IS_CMAKE: ${{ needs.call_get_target_app_metadata.outputs.is_cmake }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_FLAGS: ${{ needs.call_get_app_metadata.outputs.flags }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY: ${{ needs.call_get_app_metadata.outputs.build_directory }}
 
       - name: Remove build artifacts before upload
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" = "true" ];
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" = "true" ];
           then
-              find ${{ steps.build.outputs.binary_path }} -mindepth 3 -maxdepth 3 -type d -exec rm -rf {} +
-              rm -rf ${{ steps.build.outputs.binary_path }}/release
-          elif [ "${{ steps.build.outputs.build_system }}" = "cmake" ]; then
+              find ${STEPS_BUILD_OUTPUTS_BINARY_PATH} -mindepth 3 -maxdepth 3 -type d -exec rm -rf {} +
+              rm -rf ${STEPS_BUILD_OUTPUTS_BINARY_PATH}/release
+          elif [ "${STEPS_BUILD_OUTPUTS_BUILD_SYSTEM}" = "cmake" ]; then
               # CMake also leaves files (CMakeCache.txt, app.map, ...) next to bin/
-              find ${{ steps.build.outputs.binary_path }} -mindepth 2 -maxdepth 2 ! -name 'bin' -exec rm -rf {} +
+              find ${STEPS_BUILD_OUTPUTS_BINARY_PATH} -mindepth 2 -maxdepth 2 ! -name 'bin' -exec rm -rf {} +
           else
-              find ${{ steps.build.outputs.binary_path }} -mindepth 2 -maxdepth 2 -type d ! -name 'bin' -exec rm -r {} +
+              find ${STEPS_BUILD_OUTPUTS_BINARY_PATH} -mindepth 2 -maxdepth 2 -type d ! -name 'bin' -exec rm -r {} +
           fi
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
+          STEPS_BUILD_OUTPUTS_BINARY_PATH: ${{ steps.build.outputs.binary_path }}
+          STEPS_BUILD_OUTPUTS_BUILD_SYSTEM: ${{ steps.build.outputs.build_system }}
 
       - name: Prepare to upload as lib
         if: ${{ inputs.upload_as_lib_artifact != '' }}
         shell: bash
         run: |
-          if [ "${{ needs.call_get_app_metadata.outputs.is_rust }}" = "true" ];
+          if [ "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST}" = "true" ];
           then
-            C_DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
-            RUST_DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/sp/splus/')"
-            ELF_NAME=$(cargo metadata --manifest-path ${{ needs.call_get_app_metadata.outputs.build_directory }}/Cargo.toml --no-deps --format-version 1 | jq -r '.packages[] | select(.metadata.ledger != null) | .name')
-            mv "${{ steps.build.outputs.binary_path }}/${RUST_DEVICE_NAME}/release/${ELF_NAME}" "${{ steps.build.outputs.binary_path }}/${UPLOAD_AS_LIB_ARTIFACT}_${C_DEVICE_NAME}.elf"
-            rm -rf "${{ steps.build.outputs.binary_path }}/${RUST_DEVICE_NAME}"
+            C_DEVICE_NAME="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
+            RUST_DEVICE_NAME="$(echo "${DEVICE}" | sed 's/sp/splus/')"
+            ELF_NAME=$(cargo metadata --manifest-path ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/Cargo.toml --no-deps --format-version 1 | jq -r '.packages[] | select(.metadata.ledger != null) | .name')
+            mv "${STEPS_BUILD_OUTPUTS_BINARY_PATH}/${RUST_DEVICE_NAME}/release/${ELF_NAME}" "${STEPS_BUILD_OUTPUTS_BINARY_PATH}/${UPLOAD_AS_LIB_ARTIFACT}_${C_DEVICE_NAME}.elf"
+            rm -rf "${STEPS_BUILD_OUTPUTS_BINARY_PATH}/${RUST_DEVICE_NAME}"
           else
-            DEVICE_NAME="$(echo "${{ matrix.device }}" | sed 's/nanosp/nanos2/')"
-            find "${{ needs.call_get_app_metadata.outputs.build_directory }}/build/${DEVICE_NAME}/" -type f -name 'app.elf' -exec mv {} "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" \;
-            rm -r ${{ needs.call_get_app_metadata.outputs.build_directory }}/build/*
-            mv "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" "${{ needs.call_get_app_metadata.outputs.build_directory }}/build/"
+            DEVICE_NAME="$(echo "${DEVICE}" | sed 's/nanosp/nanos2/')"
+            find "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build/${DEVICE_NAME}/" -type f -name 'app.elf' -exec mv {} "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" \;
+            rm -r ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build/*
+            mv "${UPLOAD_AS_LIB_ARTIFACT}_${DEVICE_NAME}.elf" "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY}/build/"
           fi
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_BUILD_DIRECTORY: ${{ needs.call_get_app_metadata.outputs.build_directory }}
+          STEPS_BUILD_OUTPUTS_BINARY_PATH: ${{ steps.build.outputs.binary_path }}
 
       - name: Display structure of binary files
         run: |
-          ls -1 ${{ steps.build.outputs.binary_path }}
+          ls -1 ${STEPS_BUILD_OUTPUTS_BINARY_PATH}
+        env:
+          STEPS_BUILD_OUTPUTS_BINARY_PATH: ${{ steps.build.outputs.binary_path }}
 
       - name: Upload app binary
         if: ${{ inputs.upload_app_binaries_artifact != '' }}
@@ -538,7 +570,7 @@ jobs:
 
           echo "| Device | .text source | .text target | .text delta | .bss source | .bss target | .bss delta | max stack size source | max stack size target | max stack size delta |" >> elf_diff.md
           echo "|--------|---:|---:|---:|---:|---:|---:|---:|---:|---:|" >> elf_diff.md
-          for device in $(echo '${{ needs.call_get_app_metadata.outputs.compatible_devices }}' | jq -r '.[]'); do
+          for device in $(echo '${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}' | jq -r '.[]'); do
 
               if ${{ needs.call_get_app_metadata.outputs.is_rust == 'true' }}; then
                 DEVICE_NAME="$(echo "${device}" | sed 's/nanosp/nanosplus/')"
@@ -581,6 +613,8 @@ jobs:
           done
           echo "" >> elf_diff.md
           echo "</details>" >> elf_diff.md
+        env:
+          NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES: ${{ needs.call_get_app_metadata.outputs.compatible_devices }}
 
       - name: Post or update PR comment
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
