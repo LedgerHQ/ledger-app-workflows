@@ -34,8 +34,8 @@ on:
         type: boolean
       use_cases:
         description: 'JSON list of the manifest use cases to build (defaults to `["default"]`).
-                      The `default` use case gives the `app-<tag>-<device>.elf` files.
-                      Any other use case gives the `app-<tag>-<use_case>-<device>.elf` files.'
+                      The `default` use case gives the `app-<app_ref_name>-<device>.elf` files.
+                      Any other use case gives the `app-<app_ref_name>-<use_case>-<device>.elf` files.'
         required: false
         default: '["default"]'
         type: string
