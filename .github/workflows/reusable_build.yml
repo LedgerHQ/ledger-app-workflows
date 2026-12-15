@@ -570,7 +570,7 @@ jobs:
 
           echo "| Device | .text source | .text target | .text delta | .bss source | .bss target | .bss delta | max stack size source | max stack size target | max stack size delta |" >> elf_diff.md
           echo "|--------|---:|---:|---:|---:|---:|---:|---:|---:|---:|" >> elf_diff.md
-          for device in $(echo '${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}' | jq -r '.[]'); do
+          for device in $(echo "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}" | jq -r '.[]'); do
 
               if ${{ needs.call_get_app_metadata.outputs.is_rust == 'true' }}; then
                 DEVICE_NAME="$(echo "${device}" | sed 's/nanosp/nanosplus/')"

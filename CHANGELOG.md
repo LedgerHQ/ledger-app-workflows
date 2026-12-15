@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.127.6] - 2026-12-15
+
+### Fixed
+
+- `reusable_codeql_checks.yml`, `reusable_build.yml` (ELF size diff): compatible devices not expanded (single quotes), regression from 1.127.5.
+
 ## [1.127.5] - 2026-12-14
 
 ### Changed
