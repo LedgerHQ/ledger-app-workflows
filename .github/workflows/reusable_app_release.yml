@@ -21,6 +21,13 @@ on:
         required: false
         default: ''
         type: string
+      use_cases:
+        description: 'JSON list of the manifest use cases to build (defaults to `["default"]`).
+                      The `default` use case gives the `app-<tag>-<device>.elf` files.
+                      Any other use case gives the `app-<tag>-<use_case>-<device>.elf` files.'
+        required: false
+        default: '["default"]'
+        type: string
 
 env:
   APP_REPOSITORY: ${{ inputs.app_repository }}
@@ -87,13 +94,18 @@ jobs:
           NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST: ${{ needs.call_get_app_metadata.outputs.is_rust }}
 
   build_app:
+    name: Build ${{ matrix.use_case }}
+    strategy:
+      matrix:
+        use_case: ${{ fromJSON(inputs.use_cases) }}
     uses: ./.github/workflows/reusable_build.yml
     with:
       app_repository: ${{ inputs.app_repository }}
       app_branch_name: ${{ inputs.app_ref_name }}
       builder: ${{ inputs.builder }}
       sdk_reference: ${{ inputs.sdk_reference }}
-      upload_app_binaries_artifact: 'app_binaries'
+      use_case: ${{ matrix.use_case }}
+      upload_app_binaries_artifact: app_binaries-${{ matrix.use_case }}
 
   release:
     name: Create GitHub release with ELF binaries
@@ -118,10 +130,10 @@ jobs:
       - name: Install dependencies
         run: ./ledger-app-workflows/scripts/apt_install.sh tree
 
-      - name: Download app binaries artifact
+      - name: Download app binaries artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: app_binaries
+          pattern: app_binaries-*
           path: binaries
 
       - name: Rename ELF files per device
@@ -130,18 +142,27 @@ jobs:
           tree binaries
 
           mkdir release_assets
-          for device_dir in binaries/*; do
-            device_name=$(basename "$device_dir")
-            if [ ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST} == 'false' ]; then
-              if [ -f "${device_dir}/bin/app.elf" ]; then
-                cp "${device_dir}/bin/app.elf" "release_assets/app-${APP_REF_NAME}-${device_name}.elf"
-              fi
+          for use_case_dir in binaries/app_binaries-*; do
+            use_case=${use_case_dir#binaries/app_binaries-}
+            # The default use case keeps the app-<tag>-<device>.elf names.
+            if [ "$use_case" == 'default' ]; then
+              prefix="app-${APP_REF_NAME}"
             else
-              rust_app_path=$(find binaries/${device_name}/release -type f ! -name '*.*' | head -n 1)
-              if [ -n "$rust_app_path" ] && [ -f "$rust_app_path" ]; then
-                cp "$rust_app_path" "release_assets/app-${APP_REF_NAME}-${device_name}.elf"
-              fi
+              prefix="app-${APP_REF_NAME}-${use_case}"
             fi
+            for device_dir in "$use_case_dir"/*; do
+              device_name=$(basename "$device_dir")
+              if [ ${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_RUST} == 'false' ]; then
+                if [ -f "${device_dir}/bin/app.elf" ]; then
+                  cp "${device_dir}/bin/app.elf" "release_assets/${prefix}-${device_name}.elf"
+                fi
+              else
+                rust_app_path=$(find "${device_dir}/release" -type f ! -name '*.*' | head -n 1)
+                if [ -n "$rust_app_path" ] && [ -f "$rust_app_path" ]; then
+                  cp "$rust_app_path" "release_assets/${prefix}-${device_name}.elf"
+                fi
+              fi
+            done
           done
 
           echo "Release assets prepared in 'release_assets' directory:"
