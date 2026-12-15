@@ -21,6 +21,17 @@ on:
         required: false
         default: ''
         type: string
+      release_type:
+        description: 'The kind of release to publish (defaults to `release`):
+                      `release`: a normal release named after `app_ref_name`, with one ELF file per use case and device.
+                      The tag must match the last CHANGELOG.md entry (C apps) or the Cargo.toml version (Rust apps).
+                      `test-binaries`: the rolling pre-release tagged `test-binaries`, used by the swap tests of other apps.
+                      It holds one `<use_case>.zip` per use case, with the `build/<device>/...` files of all devices.
+                      Each run replaces the files, then moves the `test-binaries` tag to the built commit.
+                      No changelog check. Set `app_ref_name` to a commit SHA, so the tag points to the commit that was built.'
+        required: false
+        default: 'release'
+        type: string
       use_cases:
         description: 'JSON list of the manifest use cases to build (defaults to `["default"]`).
                       The `default` use case gives the `app-<tag>-<device>.elf` files.
@@ -41,6 +52,19 @@ permissions:
   packages: read  # Needed to pull the app-builder image
 
 jobs:
+  check_inputs:
+    name: Check the release type
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check the release type
+        run: |
+          if [ "${RELEASE_TYPE}" != 'release' ] && [ "${RELEASE_TYPE}" != 'test-binaries' ]; then
+            echo "Error: release_type must be 'release' or 'test-binaries', not '${RELEASE_TYPE}'."
+            exit 1
+          fi
+        env:
+          RELEASE_TYPE: ${{ inputs.release_type }}
+
   call_get_app_metadata:
     # This job digests inputs and repository metadata provided by the `ledger_app.toml` manifest
     # file, in order to output relevant directories, compatible devices, and other variables needed
@@ -55,6 +79,7 @@ jobs:
 
   check-tag:
     name: Check that tag matches last changelog entry (c apps) or cargo.toml version (rust apps)
+    if: ${{ inputs.release_type == 'release' }}
     needs: call_get_app_metadata
     runs-on: ubuntu-26.04
     steps:
@@ -95,6 +120,7 @@ jobs:
 
   build_app:
     name: Build ${{ matrix.use_case }}
+    needs: check_inputs
     strategy:
       matrix:
         use_case: ${{ fromJSON(inputs.use_cases) }}
@@ -109,6 +135,7 @@ jobs:
 
   release:
     name: Create GitHub release with ELF binaries
+    if: ${{ inputs.release_type == 'release' }}
     needs: [call_get_app_metadata, build_app]
     runs-on: ubuntu-26.04
     permissions:
@@ -203,3 +230,62 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "${APP_REF_NAME}" --notes-file release_notes.md release_assets/*
+
+  test_binaries:
+    name: Update the test-binaries pre-release
+    if: ${{ inputs.release_type == 'test-binaries' }}
+    needs: build_app
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ inputs.app_repository }}
+      TAG: test-binaries
+    steps:
+      - name: Download app binaries artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app_binaries-*
+          path: binaries
+
+      - name: Zip the binaries of each use case as <use_case>.zip, with a build/<device>/... layout
+        run: |
+          mkdir assets
+          for use_case_dir in binaries/app_binaries-*; do
+            use_case=${use_case_dir#binaries/app_binaries-}
+            mkdir -p "stage/${use_case}"
+            cp -r "$use_case_dir" "stage/${use_case}/build"
+            (cd "stage/${use_case}" && zip -qr "${GITHUB_WORKSPACE}/assets/${use_case}.zip" build)
+          done
+          ls -l assets
+
+      - name: Get the built commit
+        id: commit
+        run: echo "sha=$(gh api "repos/${GH_REPO}/commits/${APP_REF_NAME}" --jq .sha)" >> "${GITHUB_OUTPUT}"
+
+      - name: Create the tag if it does not exist yet
+        run: |
+          gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" > /dev/null 2>&1 \
+            || gh api --method POST "repos/${GH_REPO}/git/refs" -f ref="refs/tags/${TAG}" -f sha="${COMMIT_SHA}"
+        env:
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+
+      - name: Create or update the pre-release, then upload the files
+        run: |
+          TITLE="Swap test binaries (${APP_REF_NAME})"
+          NOTES="Test builds of this app, built from commit ${COMMIT_SHA}. Used by the swap tests of other apps. Not a product release."
+          if gh release view "${TAG}" > /dev/null 2>&1; then
+            gh release edit "${TAG}" --prerelease --title "${TITLE}" --notes "${NOTES}"
+          else
+            gh release create "${TAG}" --prerelease --title "${TITLE}" --notes "${NOTES}" --verify-tag
+          fi
+          gh release upload "${TAG}" assets/* --clobber
+        env:
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
+
+      # Last step: the tag only moves once all files are uploaded.
+      - name: Move the tag to the built commit
+        run: gh api --method PATCH "repos/${GH_REPO}/git/refs/tags/${TAG}" -f sha="${COMMIT_SHA}" -F force=true
+        env:
+          COMMIT_SHA: ${{ steps.commit.outputs.sha }}
