@@ -45,13 +45,43 @@ In addition, the following secret can be used:
 This workflow builds the application for all compatible devices and creates a GitHub release with ELF binaries attached.
 Release notes are automatically extracted from `CHANGELOG.md`.
 
-| Parameter      | Required | Default value             | Comment                                      |
-| -------------- | -------- | ------------------------- | -------------------------------------------- |
-| app_repository | ❌       | `github.repository`       | The GIT repository to release                |
-| app_ref_name   | ❌       | `github.ref_name`         | The GIT reference to build                   |
-| builder        | ❌       | `ledger-app-builder-lite` | The docker image to build the application in |
+| Parameter             | Required | Default value             | Comment                                                         |
+| --------------------- | -------- | ------------------------- | --------------------------------------------------------------- |
+| app_repository        | ❌       | `github.repository`       | The GIT repository to release                                   |
+| app_ref_name          | ❌       | `github.ref_name`         | The GIT reference to build                                      |
+| builder               | ❌       | `ledger-app-builder-lite` | The docker image to build the application in                    |
+| use_cases             | ❌       | `["default"]`             | JSON list of the manifest use cases to build                    |
+| publish_test_binaries | ❌       | `false`                   | Publish the `test-binaries` pre-release instead of a release    |
 
 The workflow also checks before building that the tag being released matches the latest version in `CHANGELOG.md` (for C apps) or the version in `Cargo.toml` (for Rust apps).
+
+The `default` use case gives the `app-<app_ref_name>-<device>.elf` files. Any other use case gives the `app-<app_ref_name>-<use_case>-<device>.elf` files.
+
+### Test binaries for swap tests
+
+With `publish_test_binaries: true`, the workflow does not create a normal release and does not check the changelog.
+It updates the rolling pre-release tagged `test-binaries`:
+
+- One `<use_case>.zip` file per use case, with the `build/<device>/...` files of all devices.
+- Each run replaces the files, then moves the `test-binaries` tag to the built commit.
+- Set `app_ref_name` to a commit SHA, so that the tag points to the commit that was built.
+
+The swap tests of other apps download these files instead of building the app. Example:
+
+```yaml
+jobs:
+  publish_test_binaries:
+    permissions:
+      contents: write       # Needed to create the tag and the pre-release
+      actions: write        # Needed for upload-artifact
+      pull-requests: write  # Needed by the reusable build workflow
+      packages: read        # Needed to pull the app-builder image
+    uses: LedgerHQ/ledger-app-workflows/.github/workflows/reusable_app_release.yml@v1
+    with:
+      app_ref_name: ${{ github.sha }}
+      publish_test_binaries: true
+      use_cases: '["use_test_keys", "dbg_use_test_keys"]'
+```
 
 In addition, the following secret can be used:
 

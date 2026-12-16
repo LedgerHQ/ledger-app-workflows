@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.128.0] - 2026-12-16
+
+### Added
+
+- `reusable_app_release.yml`: `use_cases` input, a JSON list of the manifest use cases to build (default `["default"]`).
+- `reusable_app_release.yml`: `publish_test_binaries` input (default `false`). When `true`, the workflow updates the rolling
+  `test-binaries` pre-release with one `<use_case>.zip` per use case, for the swap tests of other apps, instead of a normal release.
+
 ## [1.127.6] - 2026-12-15
 
 ### Fixed
