@@ -413,9 +413,9 @@ In order to deploy a package, this workflow can use the following input paramete
 | dry_run               | ❌       | `false`                      | Whether to run all pre-publishing steps but skips the actual publishing                                                               |
 | publish               | ✅       | `true`                       | Whether the package should be published                                                                                               |
 | release               | ❌       | `true`                       | Whether the package should be packaged as a release                                                                                   |
-| runs_on               | ❌       | public-ledgerhq-shared-small | The python version to use within the container                                                                                        |
+| runs_on               | ❌       | public-ledgerhq-shared-small | The type of runner to use                                                                                                             |
 | container             | ❌       |                              | The container image that should be used to run the job                                                                                |
-| python_version        | ❌       | `3.10`                       | The python version to use within the container                                                                                        |
+| python_version        | ❌       | `3.12`                       | The Python version to set up, used only when neither `container` nor `docker_image_artifact` is given                                 |
 | workspace_mark_safe   | ❌       | `false`                      | Mark the workspace as safe for git, needed for jobs running in containers with root UID                                               |
 | docker_image_artifact | ❌       |                              | Name of a Docker image artifact (tar) built by a previous job to use as the execution container. Mutually exclusive with `container`. |
 

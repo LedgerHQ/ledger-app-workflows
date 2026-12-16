@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.128.1] - 2026-12-16
+
+### Changed
+
+- `reusable_pypi_deployment.yml`: when neither `container` nor `docker_image_artifact` is given, the package is built on the Python set up with `actions/setup-python`, instead of the runner's system Python. Python 3.14 of `ubuntu-26.04` lacks wheels for some dependencies, such as `pygame`.
+- `reusable_pypi_deployment.yml`: the `python_version` input is now used and defaults to `3.12`; the unused `PYTHON_VERSION` environment variable is removed.
+
 ## [1.128.0] - 2026-12-16
 
 ### Added

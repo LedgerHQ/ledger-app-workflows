@@ -47,10 +47,10 @@ on:
         type: string
         default: ''
       python_version:
-        description: 'The Python version to use for the job'
+        description: 'The Python version to set up when neither `container` nor `docker_image_artifact` is given'
         required: false
         type: string
-        default: '3.10'
+        default: '3.12'
       workspace_mark_safe:
         description: Whether to mark the repository as safe for git operations. Needed when using a container with a different user than the host runner.
         required: false
@@ -71,7 +71,6 @@ env:
   PUBLISH: ${{ inputs.publish }}
   RELEASE: ${{ inputs.release }}
   CONTAINER: ${{ inputs.container }}
-  PYTHON_VERSION: ${{ inputs.python_version }}
   DOCKER_IMAGE_ARTIFACT: ${{ inputs.docker_image_artifact }}
 
 jobs:
@@ -101,6 +100,12 @@ jobs:
       - name: Install dependencies
         run: ./ledger-app-workflows/scripts/apt_install.sh git python3 python3-pip
 
+      - name: Set up Python
+        if: ${{ inputs.container == '' && inputs.docker_image_artifact == '' }}
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python_version }}
+
       - name: Download Docker image artifact
         if: ${{ inputs.docker_image_artifact != '' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -110,6 +115,8 @@ jobs:
 
       - name: Load Docker image
         if: ${{ inputs.docker_image_artifact != '' }}
+        env:
+          DOCKER_IMAGE_ARTIFACT: ${{ inputs.docker_image_artifact }}
         run: |
           IMAGE=$(docker load -i "/tmp/${DOCKER_IMAGE_ARTIFACT}.tar" | grep 'Loaded image:' | sed 's/Loaded image: //')
           echo "DOCKER_IMAGE=${IMAGE}" >> $GITHUB_ENV
