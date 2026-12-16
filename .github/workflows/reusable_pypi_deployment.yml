@@ -110,6 +110,8 @@ jobs:
 
       - name: Load Docker image
         if: ${{ inputs.docker_image_artifact != '' }}
+        env:
+          DOCKER_IMAGE_ARTIFACT: ${{ inputs.docker_image_artifact }}
         run: |
           IMAGE=$(docker load -i "/tmp/${DOCKER_IMAGE_ARTIFACT}.tar" | grep 'Loaded image:' | sed 's/Loaded image: //')
           echo "DOCKER_IMAGE=${IMAGE}" >> $GITHUB_ENV
