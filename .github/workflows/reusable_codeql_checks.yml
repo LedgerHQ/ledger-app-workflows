@@ -86,7 +86,7 @@ jobs:
         run: |
           if [ "${RUN_FOR_DEVICES}" = "None" ]; then
             # Use the compatible devices from metadata
-            devices_json='${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}'
+            devices_json="${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}"
           else
             # Convert space-separated string to JSON array
             devices_string="${RUN_FOR_DEVICES}"
