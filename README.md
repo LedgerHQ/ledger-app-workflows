@@ -99,7 +99,7 @@ This workflow will run the application CI fuzzers, based on `ClusterFuzzLite`.
 
 - `reusable_memory_profiling.yml` \
 This workflow bundles the memory profiling pipeline: it builds the application with memory
-profiling enabled (at least `DEBUG=1 MEMORY_PROFILING=1`, through a dedicated `use_case`),
+profiling enabled (at least `DEBUG=1 MEMORY_PROFILING=1`, from `flags` or a dedicated `use_case`),
 runs the Ragger functional tests while capturing the Speculos output, then processes the
 captured logs with the `valground` tool to detect memory leaks.
 

@@ -2,7 +2,8 @@
 name: Memory profiling tests
 
 # This reusable workflow bundles the three steps needed to run memory profiling tests:
-#   1. Build the application with memory profiling enabled (at least `DEBUG=1 MEMORY_PROFILING=1`).
+#   1. Build the application with memory profiling enabled (at least `DEBUG=1 MEMORY_PROFILING=1`),
+#      from `flags` or a manifest `use_case`.
 #   2. Run the Ragger functional tests on the resulting binary, capturing the Speculos output.
 #   3. Process the captured logs with the SDK `valground` tool to detect memory leaks. The job
 #      fails if `valground` reports a leak.
@@ -28,9 +29,15 @@ on:
         default: ${{ github.ref }}
         type: string
       flags:
-        description: 'Compilation flags. Must enable at least `DEBUG=1 MEMORY_PROFILING=1` (the default)'
+        description: 'Compilation flags. Must enable at least `DEBUG=1 MEMORY_PROFILING=1`, the default
+                     when neither `flags` nor `use_case` is set'
         required: false
-        default: 'DEBUG=1 MEMORY_PROFILING=1'
+        default: ''
+        type: string
+      use_case:
+        description: 'The manifest use case to build the application for. Ignored if `flags` is set'
+        required: false
+        default: ''
         type: string
       run_for_devices:
         description: |
@@ -79,7 +86,8 @@ jobs:
     with:
       app_repository: ${{ inputs.app_repository }}
       app_branch_name: ${{ inputs.app_branch_name }}
-      flags: ${{ inputs.flags }}
+      flags: ${{ inputs.flags || (inputs.use_case == '' && 'DEBUG=1 MEMORY_PROFILING=1' || '') }}
+      use_case: ${{ inputs.use_case }}
       upload_app_binaries_artifact: 'memory_profiling_elfs'
       run_for_devices: ${{ inputs.run_for_devices }}
       builder: ${{ inputs.builder }}

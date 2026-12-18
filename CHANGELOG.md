@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.129.0] - 2026-12-18
+
+### Added
+
+- `reusable_memory_profiling.yml`, `reusable_ragger_coverage.yml`: `use_case` input, the manifest use case to build the
+  application for, as in `reusable_build.yml`. It is ignored if `flags` is set; without either, the default flags are
+  unchanged (`DEBUG=1 MEMORY_PROFILING=1` and `DEBUG=1`).
+
 ## [1.128.1] - 2026-12-16
 
 ### Changed
