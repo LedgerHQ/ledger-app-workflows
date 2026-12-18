@@ -142,6 +142,7 @@ It can use the following input parameters:
 | app_repository   | ❌       | `github.repository`       | The GIT repository to test                                                        |
 | app_branch_name  | ❌       | `github.ref`              | The GIT branch to test                                                            |
 | flags            | ❌       | `DEBUG=1`                 | Compilation flags. Must produce an ELF with debug symbols                         |
+| use_case         | ❌       |                           | Manifest use case to build the application for. Ignored if `flags` is set         |
 | run_for_devices  | ❌       | *ALL*                     | The list of device(s) on which the CI will run                                    |
 | builder          | ❌       | `ledger-app-builder-lite` | The docker image to build the application in                                      |
 | sdk_reference    | ❌       |                           | A SDK reference to checkout before building the app                               |
@@ -180,6 +181,7 @@ It can use the following input parameters:
 | app_repository  | ❌       | `github.repository`          | The GIT repository to test                                                 |
 | app_branch_name | ❌       | `github.ref`                 | The GIT branch to test                                                     |
 | flags           | ❌       | `DEBUG=1 MEMORY_PROFILING=1` | Compilation flags. Must enable at least `DEBUG=1 MEMORY_PROFILING=1`       |
+| use_case        | ❌       |                              | Manifest use case to build the app for. Ignored if `flags` is set          |
 | run_for_devices | ❌       | *ALL*                        | The list of device(s) on which the CI will run                             |
 | builder         | ❌       | `ledger-app-builder-lite`    | The docker image to build the application in                               |
 | sdk_reference   | ❌       |                              | A SDK reference to checkout before building the app                        |

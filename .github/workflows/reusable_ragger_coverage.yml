@@ -3,7 +3,8 @@ name: Functional tests coverage
 
 # This reusable workflow bundles the two steps needed to measure the firmware C coverage
 # exercised by the Ragger functional tests:
-#   1. Build the application with debug symbols (at least `dbg_use_test_keys`, the default).
+#   1. Build the application with debug symbols (at least `DEBUG=1`), from `flags` or a
+#      manifest `use_case`.
 #   2. Run the Ragger functional tests with `--coverage`: the ARM app is traced inside
 #      Speculos/QEMU and the executed blocks are mapped back to source via DWARF, producing an
 #      lcov file (+ HTML report) uploaded as the 'coverage-<device>' artifact(s).
@@ -33,9 +34,15 @@ on:
         default: ${{ github.ref }}
         type: string
       flags:
-        description: 'Compilation flags. Must produce an ELF with debug symbols (defaults to `DEBUG=1`)'
+        description: 'Compilation flags. Must produce an ELF with debug symbols; `DEBUG=1` when neither
+                     `flags` nor `use_case` is set'
         required: false
-        default: 'DEBUG=1'
+        default: ''
+        type: string
+      use_case:
+        description: 'The manifest use case to build the application for. Ignored if `flags` is set'
+        required: false
+        default: ''
         type: string
       run_for_devices:
         description: |
@@ -95,7 +102,8 @@ jobs:
     with:
       app_repository: ${{ inputs.app_repository }}
       app_branch_name: ${{ inputs.app_branch_name }}
-      flags: ${{ inputs.flags }}
+      flags: ${{ inputs.flags || (inputs.use_case == '' && 'DEBUG=1' || '') }}
+      use_case: ${{ inputs.use_case }}
       upload_app_binaries_artifact: 'coverage_elfs'
       run_for_devices: ${{ inputs.run_for_devices }}
       builder: ${{ inputs.builder }}
