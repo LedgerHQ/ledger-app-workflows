@@ -421,6 +421,22 @@ In order to deploy a package, this workflow can use the following input paramete
 | workspace_mark_safe   | ❌       | `false`                      | Mark the workspace as safe for git, needed for jobs running in containers with root UID                                               |
 | docker_image_artifact | ❌       |                              | Name of a Docker image artifact (tar) built by a previous job to use as the execution container. Mutually exclusive with `container`. |
 
+The workflow targets SLSA Build L3:
+
+- The `build` job builds the package without the `id-token` permission, so the package code cannot sign anything.
+- The `publish` job runs no package code. It checks the package digests, generates the build provenance, then uploads,
+  signs and releases the package.
+- When publishing, `repository_name` and `branch_name` must keep their default values, and the package is built from
+  `github.sha`. Other values are only allowed for test builds (`publish: false` or `dry_run: true`).
+
+The provenance of a published package can be verified with:
+
+```bash
+gh attestation verify <package file> \
+  --repo <owner>/<repository> \
+  --signer-workflow LedgerHQ/ledger-app-workflows/.github/workflows/reusable_pypi_deployment.yml
+```
+
 ## Reusable crates deployment
 
 In order to deploy a crate, this workflow can use the following input parameters:

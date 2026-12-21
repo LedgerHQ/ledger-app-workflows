@@ -74,20 +74,30 @@ env:
   DOCKER_IMAGE_ARTIFACT: ${{ inputs.docker_image_artifact }}
 
 jobs:
-  package_and_deploy:
-    name: Build and deploy a Python Package
+  build:
+    name: Build a Python Package
     runs-on: public-ledgerhq-shared-small
     container: ${{ inputs.container != '' && inputs.container || null }}
+    # No id-token here: the package build runs untrusted code (SLSA Build L3)
     permissions:
-      id-token: write
-      attestations: write
-      contents: write
+      contents: read
+    outputs:
+      tag_version: ${{ steps.build.outputs.tag_version }}
+      hashes: ${{ steps.hashes.outputs.hashes }}
     steps:
       - name: Ensure mutual exclusivity of container and docker_image_artifact inputs
         if: ${{ inputs.container != '' && inputs.docker_image_artifact != '' }}
         run: |
           echo "Error: 'container' and 'docker_image_artifact' inputs are mutually exclusive. Please provide only one of them."
           exit 1
+
+      - name: Ensure the published source is the caller's commit
+        if: ${{ inputs.publish && !inputs.dry_run }}
+        run: |
+          if [ "${REPOSITORY_NAME}" != "${GITHUB_REPOSITORY}" ] || [ "${BRANCH_NAME}" != "${GITHUB_REF}" ]; then
+            echo "::error::Publishing requires 'repository_name' and 'branch_name' to match the calling repository and ref, so that the provenance describes the built source."
+            exit 1
+          fi
 
       - name: Checkout ledger-app-workflows
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -136,7 +146,8 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           repository: ${{ inputs.repository_name }}
-          ref: ${{ inputs.branch_name }}
+          # Pin the attested commit when publishing
+          ref: ${{ inputs.publish && !inputs.dry_run && github.sha || inputs.branch_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
           persist-credentials: false
 
@@ -145,6 +156,7 @@ jobs:
         run: git config --global --add safe.directory '*'
 
       - name: Build Python package
+        id: build
         run: |
           if [ -n "${DOCKER_CONTAINER}" ]; then
             docker exec \
@@ -173,6 +185,7 @@ jobs:
             TAG_VERSION=$(python -c "from ${PACKAGE_NAME} import __version__; print(__version__)")
           fi
           echo "TAG_VERSION=${TAG_VERSION}" >> "${GITHUB_ENV}"
+          echo "tag_version=${TAG_VERSION}" >> "${GITHUB_OUTPUT}"
 
       - name: Display current status
         run: |
@@ -190,58 +203,105 @@ jobs:
           echo "Tag '${TAG_VERSION}' and CHANGELOG '${CHANGELOG_VERSION}' versions mismatch!"
           exit 1
 
-      - name: Login to Ledger Artifactory
+      - name: Compute the package digests
+        id: hashes
         if: ${{ success() && inputs.publish && !inputs.dry_run }}
+        working-directory: ${{ env.PACKAGE_DIRECTORY }}/dist
+        run: |
+          echo "hashes=$(sha256sum -- * | base64 -w0)" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload the package
+        if: ${{ success() && inputs.publish && !inputs.dry_run }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi-dist-${{ inputs.package_name }}
+          path: ${{ inputs.package_directory }}/dist/
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Stop Docker container
+        if: ${{ always() && inputs.docker_image_artifact != '' }}
+        run: |
+          docker stop pypi-deploy || true
+          docker rm pypi-deploy || true
+
+  publish:
+    name: Attest and publish a Python Package
+    needs: build
+    if: ${{ inputs.publish && !inputs.dry_run }}
+    runs-on: public-ledgerhq-shared-small
+    # Runs no code from the package: only this job can sign (SLSA Build L3)
+    permissions:
+      id-token: write
+      attestations: write
+      contents: write
+    env:
+      TAG_VERSION: ${{ needs.build.outputs.tag_version }}
+      HASHES: ${{ needs.build.outputs.hashes }}
+    steps:
+      - name: Clone
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.repository_name }}
+          ref: ${{ github.sha }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
+
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi-dist-${{ inputs.package_name }}
+          path: ${{ inputs.package_directory }}/dist
+
+      - name: Check the package digests and version
+        working-directory: ${{ env.PACKAGE_DIRECTORY }}/dist
+        run: |
+          echo "${HASHES}" | base64 -d | sha256sum --strict -c -
+          # No file other than the built ones
+          if [ "$(find . -type f | wc -l)" -ne "$(echo "${HASHES}" | base64 -d | wc -l)" ]; then
+            echo "::error::Unexpected files in the downloaded package."
+            exit 1
+          fi
+          if ! [[ "${TAG_VERSION}" =~ ^[0-9A-Za-z.+-]+$ ]]; then
+            echo "::error::Invalid package version '${TAG_VERSION}'."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python_version }}
+
+      - name: Install twine
+        run: python -m pip install --upgrade twine
+
+      - name: Generate library build attestations
+        timeout-minutes: 10
+        uses: LedgerHQ/actions-security/actions/attest@actions/attest-1
+        with:
+          subject-path: ${{ inputs.package_directory }}/dist/*
+
+      - name: Login to Ledger Artifactory
         timeout-minutes: 10
         id: jfrog-login
         uses: LedgerHQ/actions-security/actions/jfrog-login@actions/jfrog-login-1
 
       - name: Publish Python package on Ledger Artifactory
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
-        run: |
-          if [ -n "${DOCKER_CONTAINER}" ]; then
-            docker exec \
-              -w "/workspace/${PACKAGE_DIRECTORY}" \
-              -e TWINE_REPOSITORY_URL \
-              -e TWINE_USERNAME \
-              -e TWINE_PASSWORD \
-              -e TWINE_NON_INTERACTIVE \
-              "${DOCKER_CONTAINER}" \
-              python -m twine upload dist/*
-          else
-            python -m twine upload "${PACKAGE_DIRECTORY}/dist/*"
-          fi
+        run: python -m twine upload "${PACKAGE_DIRECTORY}/dist/*"
         env:
           TWINE_REPOSITORY_URL: https://jfrog.ledgerlabs.net/artifactory/api/pypi/embedded-apps-pypi-prod-public
           TWINE_USERNAME: ${{ steps.jfrog-login.outputs.oidc-user }}
           TWINE_PASSWORD: ${{ steps.jfrog-login.outputs.oidc-token }}
           TWINE_NON_INTERACTIVE: 1
 
-      - name: Generate library build attestations
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
-        timeout-minutes: 10
-        uses: LedgerHQ/actions-security/actions/attest@actions/attest-1
-        with:
-          subject-path: ${{ inputs.package_directory }}/dist/*
-
-      - name: Fix dist directory permissions
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
-        run: |
-          if [ -n "${DOCKER_CONTAINER}" ]; then
-            docker exec "${DOCKER_CONTAINER}" chmod -R a+w "/workspace/${PACKAGE_DIRECTORY}/dist"
-          else
-            chmod -R u+w "${PACKAGE_DIRECTORY}/dist"
-          fi
-
       - name: Sign library artifacts
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
         timeout-minutes: 10
         uses: LedgerHQ/actions-security/actions/sign-blob@actions/sign-blob-1
         with:
           path: ${{ inputs.package_directory }}/dist
 
       - name: Publish a release on the repo
-        if: ${{ success() && inputs.publish && inputs.release && !inputs.dry_run }}
+        if: ${{ inputs.release }}
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
         with:
           tag_name: "v${{ env.TAG_VERSION }}"
@@ -252,9 +312,3 @@ jobs:
             LICENSE
             CHANGELOG.md
             ${{ inputs.package_directory }}/dist/*
-
-      - name: Stop Docker container
-        if: ${{ always() && inputs.docker_image_artifact != '' }}
-        run: |
-          docker stop pypi-deploy || true
-          docker rm pypi-deploy || true

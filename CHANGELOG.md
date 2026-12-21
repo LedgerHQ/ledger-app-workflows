@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.130.0] - 2026-12-21
+
+### Changed
+
+- `reusable_pypi_deployment.yml`: split into a `build` job and a `publish` job, to reach SLSA Build L3. The `build` job runs the
+  package build without `id-token`, so the package code cannot sign. The `publish` job runs no package code: it checks the
+  package digests, attests the package, then publishes, signs and releases it.
+- `reusable_pypi_deployment.yml`: the build provenance is now generated before the upload to Artifactory.
+- `reusable_pypi_deployment.yml`: when publishing, `repository_name` and `branch_name` must match the calling repository and
+  ref, and the package is built from `github.sha`, so that the provenance describes the built source.
+
 ## [1.129.1] - 2026-12-23
 
 ### Fixed
