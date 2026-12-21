@@ -155,7 +155,7 @@ jobs:
           git -C "${BOLOS_SDK}" fetch -apt && git -C "${BOLOS_SDK}" checkout ${SDK_REFERENCE}
 
       - name: Initialize CodeQL
-        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
           queries: security-and-quality
@@ -182,7 +182,7 @@ jobs:
           NEEDS_CALL_GET_APP_METADATA_OUTPUTS_IS_CMAKE: ${{ needs.call_get_app_metadata.outputs.is_cmake }}
 
       - name: Perform CodeQL Analysis
-        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           # Uploading the results to the 'Code scanning' tab requires GitHub Advanced Security,
           # which is only available on public repositories (or with a GHAS license).
