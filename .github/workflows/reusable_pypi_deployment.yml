@@ -302,13 +302,14 @@ jobs:
 
       - name: Publish a release on the repo
         if: ${{ inputs.release }}
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
-        with:
-          tag_name: "v${{ env.TAG_VERSION }}"
-          token: "${{ secrets.GITHUB_TOKEN }}"
-          draft: false
-          prerelease: false
-          files: |
-            LICENSE
-            CHANGELOG.md
-            ${{ inputs.package_directory }}/dist/*
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v${TAG_VERSION}"
+          REPO="${GITHUB_SERVER_URL#https://}/${GITHUB_REPOSITORY}"
+          if gh release view "${TAG}" -R "${REPO}" > /dev/null 2>&1; then
+            gh release upload "${TAG}" -R "${REPO}" --clobber LICENSE CHANGELOG.md "${PACKAGE_DIRECTORY}"/dist/*
+          else
+            gh release create "${TAG}" -R "${REPO}" --target "${GITHUB_SHA}" --title "${TAG}" --notes "" \
+              LICENSE CHANGELOG.md "${PACKAGE_DIRECTORY}"/dist/*
+          fi

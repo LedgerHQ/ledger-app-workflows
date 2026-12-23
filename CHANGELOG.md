@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the source inputs to be the calling repository and ref.
 - `reusable_crates_deployment.yml`: upload with HTTP `PUT` instead of `cargo publish`.
 - `reusable_npm_deployment.yml`: `npm publish <tarball> --ignore-scripts`.
+- `reusable_pypi_deployment.yml`: the GitHub release uses `gh release` instead of `softprops/action-gh-release`, on the
+  built commit.
 
 ### Removed
 
