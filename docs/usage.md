@@ -421,6 +421,22 @@ In order to deploy a package, this workflow can use the following input paramete
 | workspace_mark_safe   | ❌       | `false`                      | Mark the workspace as safe for git, needed for jobs running in containers with root UID                                               |
 | docker_image_artifact | ❌       |                              | Name of a Docker image artifact (tar) built by a previous job to use as the execution container. Mutually exclusive with `container`. |
 
+The workflow targets SLSA Build L3:
+
+- The `build` job builds the package without the `id-token` permission, so the package code cannot sign anything.
+- The `publish` job runs no package code. It checks the package digests, generates the build provenance, then uploads,
+  signs and releases the package.
+- When publishing, `repository_name` and `branch_name` must keep their default values, and the package is built from
+  `github.sha`. Other values are only allowed for test builds (`publish: false` or `dry_run: true`).
+
+The provenance of a published package can be verified with:
+
+```bash
+gh attestation verify <package file> \
+  --repo <owner>/<repository> \
+  --signer-workflow LedgerHQ/ledger-app-workflows/.github/workflows/reusable_pypi_deployment.yml
+```
+
 ## Reusable crates deployment
 
 In order to deploy a crate, this workflow can use the following input parameters:
@@ -433,6 +449,21 @@ In order to deploy a crate, this workflow can use the following input parameters
 | dry_run           | ❌       | `false`             | Whether to run all pre-publishing steps but skips the actual publishing |
 | publish           | ✅       | `true`              | Whether the package should be published                                 |
 | release           | ❌       | `true`              | Whether the package should be packaged as a release                     |
+
+The workflow meets SLSA Build L3:
+
+- The `build` job packages the crate with no token. The `publish` job attests and uploads that exact `.crate`, without
+  running code from the repository.
+- When publishing, `repository_name` and `branch_name` must be the calling repository and ref.
+
+To verify a published crate:
+
+```sh
+gh attestation verify <crate>-<version>.crate \
+  --repo <owner>/<repository> \
+  --signer-workflow LedgerHQ/ledger-app-workflows/.github/workflows/reusable_crates_deployment.yml \
+  --deny-self-hosted-runners
+```
 
 ## Reusable docker deployment
 
@@ -574,3 +605,9 @@ In order to deploy an npm package, this workflow can use the following input par
 | package_directory | ❌       | `.`                             | The directory where the npm packages lies (where the package.json can be found) |
 | dry_run           | ❌       | `false`                         | If true, runs all pre-publishing steps but run `npm publish --dry-run`          |
 | jfrog_registry    | ❌       | `embedded-apps-npm-prod-public` | The package registry where the package will be pushed                           |
+
+The workflow meets SLSA Build L3:
+
+- The `build` job builds and packs the package with no token. The `publish` job attests and publishes that exact tarball,
+  without running code from the repository.
+- Unless `dry_run` is set, `app_repository` and `app_ref_name` must be the calling repository and ref.

@@ -39,79 +39,153 @@ env:
   DRY_RUN: ${{ inputs.dry_run }}
   PUBLISH: ${{ inputs.publish }}
   RELEASE: ${{ inputs.release }}
+  CARGO_REPOSITORY_URL: https://jfrog.ledgerlabs.net/artifactory/embedded-apps-cargo-prod-public
 
 jobs:
-  package_and_deploy:
-    name: Build and deploy a crate
+  build:
+    name: Package a crate
     runs-on: public-ledgerhq-shared-small
+    # No id-token here: cargo runs code from the repository (SLSA Build L3)
     permissions:
-      id-token: write
-      attestations: write
-      contents: write
+      contents: read
+    outputs:
+      crate_name: ${{ steps.package.outputs.crate_name }}
+      crate_version: ${{ steps.package.outputs.crate_version }}
+      hashes: ${{ steps.package.outputs.hashes }}
     steps:
+      - name: Ensure the published source is the caller's commit
+        if: ${{ inputs.publish && !inputs.dry_run }}
+        run: |
+          if [ "${REPOSITORY_NAME}" != "${GITHUB_REPOSITORY}" ] || [ "${BRANCH_NAME}" != "${GITHUB_REF}" ]; then
+            echo "::error::Publishing requires 'repository_name' and 'branch_name' to match the calling repository and ref, so that the provenance describes the built source."
+            exit 1
+          fi
 
       - name: Clone
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           repository: ${{ inputs.repository_name }}
-          ref: ${{ inputs.branch_name }}
+          # Pin the attested commit when publishing
+          ref: ${{ inputs.publish && !inputs.dry_run && github.sha || inputs.branch_name }}
           token: ${{ secrets.GITHUB_TOKEN }}
           persist-credentials: false
 
       - name: Set up Rust
+        if: ${{ inputs.publish }}
         uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
         with:
           toolchain: 1.95.0  # because of https://github.com/rust-lang/cargo/issues/17086#issuecomment-4671848273
 
-      - name: Get crate version
+      - name: Package the crate
+        id: package
+        if: ${{ inputs.publish }}
         working-directory: ${{ env.PACKAGE_DIRECTORY }}
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
         run: |
-            TAG_VERSION=$(cargo pkgid | sed 's/.*#//; s/.*@//')
-            echo "Tag version is ${TAG_VERSION}"
-            echo "TAG_VERSION=${TAG_VERSION}" >> $GITHUB_ENV
+          METADATA=$(cargo metadata --no-deps --format-version 1 --locked)
+          PACKAGE=$(echo "${METADATA}" | jq -c --arg manifest "${PWD}/Cargo.toml" '.packages[] | select(.manifest_path == $manifest)')
+          CRATE_NAME=$(echo "${PACKAGE}" | jq -r .name)
+          CRATE_VERSION=$(echo "${PACKAGE}" | jq -r .version)
+          TARGET_DIRECTORY=$(echo "${METADATA}" | jq -r .target_directory)
+          if [ -z "${CRATE_NAME}" ] || [ -z "${CRATE_VERSION}" ]; then
+            echo "::error::No package found for ${PWD}/Cargo.toml."
+            exit 1
+          fi
+          echo "Crate is ${CRATE_NAME} ${CRATE_VERSION}"
+
+          cargo package --no-verify --locked
+          mkdir -p "${GITHUB_WORKSPACE}/crate-dist"
+          cp "${TARGET_DIRECTORY}/package/${CRATE_NAME}-${CRATE_VERSION}.crate" "${GITHUB_WORKSPACE}/crate-dist/"
+
+          {
+            echo "crate_name=${CRATE_NAME}"
+            echo "crate_version=${CRATE_VERSION}"
+            echo "hashes=$(cd "${GITHUB_WORKSPACE}/crate-dist" && sha256sum -- * | base64 -w0)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Upload the crate
+        if: ${{ inputs.publish && !inputs.dry_run }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crate-dist
+          path: crate-dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Attest and publish a crate
+    needs: build
+    if: ${{ inputs.publish && !inputs.dry_run }}
+    runs-on: public-ledgerhq-shared-small
+    # Runs no code from the crate: only this job can sign (SLSA Build L3)
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    env:
+      CRATE_NAME: ${{ needs.build.outputs.crate_name }}
+      CRATE_VERSION: ${{ needs.build.outputs.crate_version }}
+      HASHES: ${{ needs.build.outputs.hashes }}
+    steps:
+      - name: Download the crate
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: crate-dist
+          path: crate-dist
+
+      - name: Check the crate digest, name and version
+        working-directory: crate-dist
+        run: |
+          if ! [[ "${CRATE_NAME}" =~ ^[A-Za-z0-9_-]+$ ]] || ! [[ "${CRATE_VERSION}" =~ ^[0-9A-Za-z.+-]+$ ]]; then
+            echo "::error::Invalid crate name '${CRATE_NAME}' or version '${CRATE_VERSION}'."
+            exit 1
+          fi
+          echo "${HASHES}" | base64 -d | sha256sum --strict -c -
+          # Only the expected crate file
+          if [ "$(find . -type f)" != "./${CRATE_NAME}-${CRATE_VERSION}.crate" ]; then
+            echo "::error::Unexpected files in the downloaded crate."
+            exit 1
+          fi
 
       - name: Login to Ledger Artifactory
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
         timeout-minutes: 10
         id: jfrog-login
         uses: LedgerHQ/actions-security/actions/jfrog-login@actions/jfrog-login-1
 
-      - name: Publish crate on Ledger Artifactory
-        working-directory: ${{ env.PACKAGE_DIRECTORY }}
-        if: ${{ success() && inputs.publish && !inputs.dry_run }}
+      - name: Check whether the version is already published
+        id: published
+        env:
+          JFROG_OIDC_TOKEN: ${{ steps.jfrog-login.outputs.oidc-token }}
         run: |
-          CARGO_USER=${{ steps.jfrog-login.outputs.oidc-user }}
-          CARGO_TOKEN="Bearer ${{ steps.jfrog-login.outputs.oidc-token }}"
+          URL="${CARGO_REPOSITORY_URL}/crates/${CRATE_NAME}/${CRATE_NAME}-${CRATE_VERSION}.crate"
+          STATUS=$(printf 'header = "Authorization: Bearer %s"\n' "${JFROG_OIDC_TOKEN}" \
+            | curl --config - -sS -o /dev/null -w '%{http_code}' -I "${URL}")
+          case "${STATUS}" in
+            200)
+              echo "${CRATE_NAME} ${CRATE_VERSION} is already published."
+              echo "exists=true" >> "${GITHUB_OUTPUT}" ;;
+            404)
+              echo "${CRATE_NAME} ${CRATE_VERSION} is not published."
+              echo "exists=false" >> "${GITHUB_OUTPUT}" ;;
+            *)
+              echo "::error::Unexpected HTTP status ${STATUS} from ${URL}."
+              exit 1 ;;
+          esac
 
-          echo "jfrog creds : user=${CARGO_USER} token=${CARGO_TOKEN}"
+      - name: Generate crate build attestations
+        if: ${{ steps.published.outputs.exists == 'false' }}
+        timeout-minutes: 10
+        uses: LedgerHQ/actions-security/actions/attest@actions/attest-1
+        with:
+          subject-path: crate-dist/*.crate
 
-          mkdir -p ~/.cargo
-          echo "[registry]" > ~/.cargo/config.toml
-          echo "default = \"artifactory\"" >> ~/.cargo/config.toml
-          echo "global-credential-providers = [\"cargo:token\"]" >> ~/.cargo/config.toml
-
-          echo "[registries.artifactory]" >> ~/.cargo/config.toml
-          echo "index = \"sparse+https://jfrog.ledgerlabs.net/artifactory/api/cargo/embedded-apps-cargo-prod-public/index/\"" >> ~/.cargo/config.toml
-
-          echo "[registries.artifactory]" > ~/.cargo/credentials.toml
-          echo "token = \"${CARGO_TOKEN}\"" >> ~/.cargo/credentials.toml
-
-          echo "Publishing crate to Artifactory"
-
-          last_published_version=$(cargo search --registry artifactory -q --limit 1 ${PACKAGE_DIRECTORY} 2>/dev/null | grep -oP '\d+\.\d+\.\d+' || true)
-          if [ -z "$last_published_version" ]; then
-            echo "Could not determine published version of ${PACKAGE_DIRECTORY} (crate may not exist in registry yet)"
-          else
-            echo "Published version of ${PACKAGE_DIRECTORY} is $last_published_version"
-          fi
-
-          echo "Current version in manifest is ${TAG_VERSION}"
-
-          if [ "$last_published_version" = "$TAG_VERSION" ]; then
-            echo "package ${PACKAGE_DIRECTORY} is already published with version ${TAG_VERSION}."
-          else
-            echo "package ${PACKAGE_DIRECTORY} with version ${TAG_VERSION} is not published."
-            cargo publish --no-verify --registry artifactory --token "${CARGO_TOKEN}" --locked
-          fi
+      - name: Publish crate on Ledger Artifactory
+        if: ${{ steps.published.outputs.exists == 'false' }}
+        env:
+          JFROG_OIDC_TOKEN: ${{ steps.jfrog-login.outputs.oidc-token }}
+        run: |
+          # Uploads the attested file as is, cargo publish would repackage it
+          FILE="${CRATE_NAME}-${CRATE_VERSION}.crate"
+          printf 'header = "Authorization: Bearer %s"\n' "${JFROG_OIDC_TOKEN}" \
+            | curl --config - -sS --fail-with-body -X PUT -T "crate-dist/${FILE}" \
+              "${CARGO_REPOSITORY_URL}/crates/${CRATE_NAME}/${FILE}"

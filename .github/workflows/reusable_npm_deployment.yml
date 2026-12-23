@@ -36,64 +36,132 @@ env:
   JFROG_REGISTRY: ${{ inputs.jfrog_registry }}
 
 jobs:
-  package_and_deploy:
-    name: Build and deploy an npm Package
+  build:
+    name: Build an npm Package
     runs-on: public-ledgerhq-shared-small
+    # No id-token here: the package build runs untrusted code (SLSA Build L3)
     permissions:
-      id-token: write
-      attestations: write
-      contents: write
+      contents: read
+    outputs:
+      tarball: ${{ steps.pack.outputs.tarball }}
+      hashes: ${{ steps.pack.outputs.hashes }}
     steps:
+      - name: Ensure the published source is the caller's commit
+        if: ${{ !inputs.dry_run }}
+        run: |
+          if [ "${APP_REPOSITORY}" != "${GITHUB_REPOSITORY}" ] || [ "${APP_REF_NAME}" != "${GITHUB_REF}" ]; then
+            echo "::error::Publishing requires 'app_repository' and 'app_ref_name' to match the calling repository and ref, so that the provenance describes the built source."
+            exit 1
+          fi
 
       - name: Clone
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           repository: ${{ env.APP_REPOSITORY }}
-          ref: ${{ env.APP_REF_NAME }}
+          # Pin the attested commit when publishing
+          ref: ${{ !inputs.dry_run && github.sha || env.APP_REF_NAME }}
           token: ${{ secrets.GITHUB_TOKEN }}
           persist-credentials: false
 
       - name: Build npm package
+        id: pack
         working-directory: ${{ env.PACKAGE_DIRECTORY }}
         run: |
           npm install && npm run build && npm pack
-          mkdir -p dist && mv *.tgz dist/
+          mkdir -p "${GITHUB_WORKSPACE}/npm-dist"
+          mv ./*.tgz "${GITHUB_WORKSPACE}/npm-dist/"
+          cd "${GITHUB_WORKSPACE}/npm-dist"
+          if [ "$(find . -type f -name '*.tgz' | wc -l)" -ne 1 ]; then
+            echo "::error::Expected exactly one tarball from npm pack."
+            exit 1
+          fi
+          {
+            echo "tarball=$(ls -- *.tgz)"
+            echo "hashes=$(sha256sum -- *.tgz | base64 -w0)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-dist
+          path: npm-dist/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Attest and publish an npm Package
+    needs: build
+    runs-on: public-ledgerhq-shared-small
+    # Runs no code from the package: only this job can sign (SLSA Build L3)
+    permissions:
+      id-token: write
+      attestations: write
+      contents: read
+    env:
+      TARBALL: ${{ needs.build.outputs.tarball }}
+      HASHES: ${{ needs.build.outputs.hashes }}
+    steps:
+      - name: Download the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-dist
+          path: npm-dist
+
+      - name: Check the package digest
+        working-directory: npm-dist
+        run: |
+          if ! [[ "${TARBALL}" =~ ^[A-Za-z0-9._-]+\.tgz$ ]]; then
+            echo "::error::Invalid tarball name '${TARBALL}'."
+            exit 1
+          fi
+          echo "${HASHES}" | base64 -d | sha256sum --strict -c -
+          # Only the expected tarball
+          if [ "$(find . -type f)" != "./${TARBALL}" ]; then
+            echo "::error::Unexpected files in the downloaded package."
+            exit 1
+          fi
 
       - name: Attest
+        if: ${{ !inputs.dry_run }}
         uses: LedgerHQ/actions-security/actions/attest-for-npmsjs-com@actions/attest-for-npmsjs-com-0.1
         with:
-          subject-path: ${{ env.PACKAGE_DIRECTORY }}/dist
+          subject-path: npm-dist/${{ env.TARBALL }}
 
       - name: Login to JFrog Ledger
         id: jfrog-login
         uses: LedgerHQ/actions-security/actions/jfrog-login@actions/jfrog-login-1
 
       - name: Configure npm authentication
-        working-directory: ${{ env.PACKAGE_DIRECTORY }}
+        env:
+          JFROG_OIDC_TOKEN: ${{ steps.jfrog-login.outputs.oidc-token }}
         run: |
-          echo "registry=https://jfrog.ledgerlabs.net/artifactory/api/npm/$JFROG_REGISTRY/" > .npmrc
-          echo "//jfrog.ledgerlabs.net/artifactory/api/npm/$JFROG_REGISTRY/:_authToken=${{ steps.jfrog-login.outputs.oidc-token }}" >> .npmrc
-          echo "//jfrog.ledgerlabs.net/artifactory/api/npm/$JFROG_REGISTRY/:always-auth=true" >> .npmrc
+          # Outside the package, so no .npmrc of the package applies
+          NPM_CONFIG_USERCONFIG="${RUNNER_TEMP}/publish.npmrc"
+          {
+            echo "registry=https://jfrog.ledgerlabs.net/artifactory/api/npm/${JFROG_REGISTRY}/"
+            echo "//jfrog.ledgerlabs.net/artifactory/api/npm/${JFROG_REGISTRY}/:_authToken=${JFROG_OIDC_TOKEN}"
+            echo "//jfrog.ledgerlabs.net/artifactory/api/npm/${JFROG_REGISTRY}/:always-auth=true"
+          } > "${NPM_CONFIG_USERCONFIG}"
+          chmod 600 "${NPM_CONFIG_USERCONFIG}"
+          echo "NPM_CONFIG_USERCONFIG=${NPM_CONFIG_USERCONFIG}" >> "${GITHUB_ENV}"
 
       - name: Publish package to JFrog Ledger with npm
-        if: ${{ !inputs.dry_run }}
-        working-directory: ${{ env.PACKAGE_DIRECTORY }}
+        working-directory: npm-dist
         run: |
-          tarball_name=$(ls dist/)
-          package_json_name=$(sed -n -r 's/"name": "(.+)",$/\1/p' package.json | xargs)
+          PACKAGE_JSON=$(tar xzf "${TARBALL}" -O package/package.json)
+          NAME=$(echo "${PACKAGE_JSON}" | jq -r .name)
+          VERSION=$(echo "${PACKAGE_JSON}" | jq -r .version)
+          echo "Package is ${NAME}@${VERSION}"
 
-          echo "tarball_name==$tarball_name"
-          echo "package_json_name==$package_json_name"
-
-          remote_name=$(echo "@$tarball_name" | sed 's/-/\//')
-
-          echo "remote_name is $remote_name"
-
-          if jfrog rt search "$JFROG_REGISTRY" | grep -qF "$remote_name"; then
+          if npm view "${NAME}@${VERSION}" version --registry "https://jfrog.ledgerlabs.net/artifactory/api/npm/${JFROG_REGISTRY}/" 2>/dev/null | grep -qxF "${VERSION}"; then
             echo "Package already exists. Nothing to do. Continuing."
           else
             echo "Publishing package."
-            [[ $DRY_RUN == "true" ]] && ARGS=--dry-run
-            npm publish $ARGS || (cat /home/runner/.npm/_logs/*.log && exit 1)
+            ARGS=()
+            [[ "${DRY_RUN}" == "true" ]] && ARGS+=(--dry-run)
+            # Publishes the attested tarball as is, without lifecycle scripts
+            npm publish "./${TARBALL}" --ignore-scripts \
+              --registry "https://jfrog.ledgerlabs.net/artifactory/api/npm/${JFROG_REGISTRY}/" "${ARGS[@]}" \
+              || (cat ~/.npm/_logs/*.log && exit 1)
           fi

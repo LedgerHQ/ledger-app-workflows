@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.130.0] - 2026-12-21
+
+### Changed
+
+- `reusable_pypi_deployment.yml`, `reusable_crates_deployment.yml`, `reusable_npm_deployment.yml`: SLSA Build L3. Split
+  into a tokenless `build` job and a `publish` job that attests and publishes the built file as is. Publishing requires
+  the source inputs to be the calling repository and ref.
+- `reusable_crates_deployment.yml`: upload with HTTP `PUT` instead of `cargo publish`.
+- `reusable_npm_deployment.yml`: `npm publish <tarball> --ignore-scripts`.
+- `reusable_pypi_deployment.yml`: the GitHub release uses `gh release` instead of `softprops/action-gh-release`, on the
+  built commit.
+
+### Removed
+
+- `reusable_crates_deployment.yml`: the log line printing the Artifactory credentials.
+
 ## [1.129.1] - 2026-12-23
 
 ### Fixed
