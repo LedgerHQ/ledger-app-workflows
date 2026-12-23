@@ -9,12 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `reusable_pypi_deployment.yml`: split into a `build` job and a `publish` job, to reach SLSA Build L3. The `build` job runs the
-  package build without `id-token`, so the package code cannot sign. The `publish` job runs no package code: it checks the
-  package digests, attests the package, then publishes, signs and releases it.
-- `reusable_pypi_deployment.yml`: the build provenance is now generated before the upload to Artifactory.
-- `reusable_pypi_deployment.yml`: when publishing, `repository_name` and `branch_name` must match the calling repository and
-  ref, and the package is built from `github.sha`, so that the provenance describes the built source.
+- `reusable_pypi_deployment.yml`, `reusable_crates_deployment.yml`, `reusable_npm_deployment.yml`: SLSA Build L3. Split
+  into a tokenless `build` job and a `publish` job that attests and publishes the built file as is. Publishing requires
+  the source inputs to be the calling repository and ref.
+- `reusable_crates_deployment.yml`: upload with HTTP `PUT` instead of `cargo publish`.
+- `reusable_npm_deployment.yml`: `npm publish <tarball> --ignore-scripts`.
+
+### Removed
+
+- `reusable_crates_deployment.yml`: the log line printing the Artifactory credentials.
 
 ## [1.129.1] - 2026-12-23
 
