@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.129.1] - 2026-12-23
+
+### Fixed
+
+- `reusable_unit_tests.yml`: when `sdk_reference` is set, the builder image SDK is fetched with the caller `token`
+  (`github.token` when omitted). To fetch the private SDK of the `ledger-app-builder-dev` images, a caller other than
+  the SDK repository itself must pass a `token` with read access to it, since `github.token` is limited to the caller
+  repository.
+
 ## [1.129.0] - 2026-12-18
 
 ### Added

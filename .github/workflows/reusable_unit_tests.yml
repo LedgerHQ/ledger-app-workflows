@@ -145,7 +145,17 @@ jobs:
             exit 1
           fi
           echo "Checking out reference '${SDK_REFERENCE}' in ${BOLOS_SDK}..."
-          git -C "${BOLOS_SDK}" fetch -apt && git -C "${BOLOS_SDK}" checkout ${SDK_REFERENCE}
+          # Authenticated fetch, needed when the image SDK points to a private repository
+          AUTH=$(printf 'x-access-token:%s' "${TOKEN}" | base64 -w0)
+          unset TOKEN
+          echo "::add-mask::${AUTH}"
+          # Header passed through the environment, to keep it out of the process arguments
+          export GIT_AUTH_HEADER="AUTHORIZATION: basic ${AUTH}"
+          git -C "${BOLOS_SDK}" --config-env=http.https://github.com/.extraheader=GIT_AUTH_HEADER fetch -apt
+          unset GIT_AUTH_HEADER
+          git -C "${BOLOS_SDK}" checkout "${SDK_REFERENCE}"
+        env:
+          TOKEN: ${{ secrets.token && secrets.token || github.token }}
 
       - name: Install system dependencies
         if: ${{ inputs.additional_packages != '' }}
