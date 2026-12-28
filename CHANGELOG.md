@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.130.0] - 2026-12-28
+
+### Changed
+
+- `reusable_build.yml`: the ELF size comparison reads the Nano X maximum stack size from the ELF symbols, as for the
+  other devices.
+
+### Removed
+
+- `reusable_build.yml`: the deprecated `cargo_ledger_build_args` input. Use `features` instead. A caller still passing it
+  fails at workflow validation.
+
 ## [1.129.1] - 2026-12-23
 
 ### Fixed
