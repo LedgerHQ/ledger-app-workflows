@@ -70,14 +70,6 @@ on:
         required: false
         default: ""
         type: string
-      cargo_ledger_build_args:
-        description: >
-          DEPRECATED - use 'features' instead. Additional raw arguments appended after
-          '--' to the cargo ledger build command for Rust applications. Still honored for
-          backward compatibility but will be removed in a future version.
-        required: false
-        default: ""
-        type: string
       build_comparison:
         description: "Whether to perform a build comparison between source and target branches (defaults to true).
                       Requires upload_app_binaries_artifact to be set.
@@ -110,7 +102,6 @@ env:
   BUILDER: ${{ inputs.builder }}
   SDK_REFERENCE: ${{ inputs.sdk_reference }}
   FEATURES: ${{ inputs.features }}
-  CARGO_LEDGER_BUILD_ARGS: ${{ inputs.cargo_ledger_build_args }}
   ENABLE_STACK_CONSUMPTION: ${{ inputs.enable_stack_consumption }}
   ARTIFACT_RETENTION_DAYS: ${{ inputs.artifact_retention_days }}
 
@@ -207,11 +198,8 @@ jobs:
               if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                 CARGO_FEATURE_ARGS+=(--features ledger_device_sdk/stack_usage)
               fi
-              # CARGO_LEDGER_BUILD_ARGS is the DEPRECATED raw escape hatch (expanded
-              # unquoted on purpose); use `features` instead.
               echo "Feature args: ${CARGO_FEATURE_ARGS[*]}"
-              echo "Extra (deprecated) args: ${CARGO_LEDGER_BUILD_ARGS}"
-              cargo ledger build "${BUILD_DEVICE_NAME}" -- "${CARGO_FEATURE_ARGS[@]}" ${CARGO_LEDGER_BUILD_ARGS}
+              cargo ledger build "${BUILD_DEVICE_NAME}" -- "${CARGO_FEATURE_ARGS[@]}"
               binary_path=$(cargo metadata --no-deps --format-version 1 | jq -r '.target_directory')
               echo "binary_path=${binary_path}" >> "${GITHUB_OUTPUT}"
           else
@@ -411,11 +399,8 @@ jobs:
               if [ "${ENABLE_STACK_CONSUMPTION}" = "true" ]; then
                 CARGO_FEATURE_ARGS+=(--features ledger_device_sdk/stack_usage)
               fi
-              # CARGO_LEDGER_BUILD_ARGS is the DEPRECATED raw escape hatch (expanded
-              # unquoted on purpose); use `features` instead.
               echo "Feature args: ${CARGO_FEATURE_ARGS[*]}"
-              echo "Extra (deprecated) args: ${CARGO_LEDGER_BUILD_ARGS}"
-              cargo ledger build "${BUILD_DEVICE_NAME}" -- "${CARGO_FEATURE_ARGS[@]}" ${CARGO_LEDGER_BUILD_ARGS}
+              cargo ledger build "${BUILD_DEVICE_NAME}" -- "${CARGO_FEATURE_ARGS[@]}"
               binary_path=$(cargo metadata --no-deps --format-version 1 | jq -r '.target_directory')
               echo "binary_path=${binary_path}" >> "${GITHUB_OUTPUT}"
           else
