@@ -557,6 +557,7 @@ jobs:
           echo "|--------|---:|---:|---:|---:|---:|---:|---:|---:|---:|" >> elf_diff.md
           for device in $(echo "${NEEDS_CALL_GET_APP_METADATA_OUTPUTS_COMPATIBLE_DEVICES}" | jq -r '.[]'); do
 
+              # Locate both binaries: the Nano S+ directory name differs between Rust and C builds
               if ${{ needs.call_get_app_metadata.outputs.is_rust == 'true' }}; then
                 DEVICE_NAME="$(echo "${device}" | sed 's/nanosp/nanosplus/')"
                 APP_PATH_SRC=$(find source_artifact/${DEVICE_NAME}/release -type f ! -name '*.*' | head -n 1)
@@ -567,9 +568,11 @@ jobs:
                 APP_PATH_TARGET=$(find target_artifact/${DEVICE_NAME}/bin -name '*.elf' | head -n 1)
               fi
 
+              # Code size: first column of `size`
               read src_text <<< $(size ${APP_PATH_SRC} | tail -n 1 | awk '{print $1}')
               read tgt_text <<< $(size ${APP_PATH_TARGET} | tail -n 1 | awk '{print $1}')
 
+              # RAM and stack sizes: distance between the linker symbols bounding each region
               src_bss=$(nm ${APP_PATH_SRC} | grep -w '_bss' | awk '{print "0x"$1}')
               src_ebss=$(nm ${APP_PATH_SRC} | grep -w '_ebss' | awk '{print "0x"$1}')
               src_bss_size=$((src_ebss - src_bss))
@@ -578,19 +581,15 @@ jobs:
               tgt_ebss=$(nm ${APP_PATH_TARGET} | grep -w '_ebss' | awk '{print "0x"$1}')
               tgt_bss_size=$((tgt_ebss - tgt_bss))
 
+              # Deltas are source minus target: positive means growth
               bss_delta=$((src_bss_size - tgt_bss_size))
 
-              if [[ "$DEVICE_NAME" == "nanox" ]]; then
-                src_stack_size=8192
-                tgt_stack_size=8192
-              else
-                src_stack=$(nm ${APP_PATH_SRC} | grep -w '_stack' | awk '{print "0x"$1}')
-                src_estack=$(nm ${APP_PATH_SRC} | grep -w '_estack' | awk '{print "0x"$1}')
-                src_stack_size=$((src_estack - src_stack))
-                tgt_stack=$(nm ${APP_PATH_TARGET} | grep -w '_stack' | awk '{print "0x"$1}')
-                tgt_estack=$(nm ${APP_PATH_TARGET} | grep -w '_estack' | awk '{print "0x"$1}')
-                tgt_stack_size=$((tgt_estack - tgt_stack))
-              fi
+              src_stack=$(nm ${APP_PATH_SRC} | grep -w '_stack' | awk '{print "0x"$1}')
+              src_estack=$(nm ${APP_PATH_SRC} | grep -w '_estack' | awk '{print "0x"$1}')
+              src_stack_size=$((src_estack - src_stack))
+              tgt_stack=$(nm ${APP_PATH_TARGET} | grep -w '_stack' | awk '{print "0x"$1}')
+              tgt_estack=$(nm ${APP_PATH_TARGET} | grep -w '_estack' | awk '{print "0x"$1}')
+              tgt_stack_size=$((tgt_estack - tgt_stack))
 
               stack_delta=$((src_stack_size - tgt_stack_size))
 
